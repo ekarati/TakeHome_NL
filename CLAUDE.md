@@ -16,7 +16,7 @@ If these conflict, flag the conflict and follow the higher-priority instruction.
 
 ### PREPARATION (default)
 
-The timer has not started unless I explicitly confirm otherwise. Only perform the preparation permitted by the brief: environment checks, documentation retrieval and study, generic repository hygiene, a separate hello-page hosting test, and guidance for Playground experimentation. Reference material (Nuance docs) stays outside the repository. The hosting smoke test lives in `preparation/hello-world/` (separate Vercel project, never part of the product); delete `preparation/` before the timed work begins or at the latest before packaging.
+The timer has not started unless I explicitly confirm otherwise. Only perform the preparation permitted by the brief: environment checks, documentation retrieval and study, generic repository hygiene, a separate hello-page hosting test, and guidance for Playground experimentation. Reference material (Nuance docs) stays outside the repository. The hosting smoke test lives in `preparation/hello-world/` (separate Vercel project, never part of the product); it is deliberately kept in the repository and included in the submission unless I say otherwise (mention it in the README as the pre-assessment hosting check).
 
 Do not scaffold the actual product, create a reusable avatar integration, implement a session endpoint, write product prompts, build a tool dispatcher, implement OpenRouter integration, create product assets, or prebuild application features. Do not install speculative app dependencies. If a preparation activity is not clearly permitted, defer it.
 
@@ -194,7 +194,7 @@ README should contain:
 - Known limitations, tradeoffs, deliberate scope cuts, and future improvements.
 - Any required disclosure of AI use and actual time spent, following the brief.
 
-Before packaging, confirm the brief's requirements. Include source, lockfile, relevant configuration, documentation, tests and the intact `.git` directory. Exclude real `.env*` secrets (retain safe examples), credentials, dependency folders, generated build/cache files, logs, local hosting metadata and unrelated preparation files (including the entire `preparation/` directory). `.gitignore` alone does not make ZIP archives safe. Inspect both archive contents and git history for accidental secrets. If a credential has leaked, alert me and rotate/revoke it before submission; do not assume deleting the working file resolves it.
+Before packaging, confirm the brief's requirements. Include source, lockfile, relevant configuration, documentation, tests and the intact `.git` directory. Exclude real `.env*` secrets (retain safe examples), credentials, dependency folders, generated build/cache files, logs, local hosting metadata and unrelated preparation files. Keep `preparation/` (hosting smoke test) unless I say otherwise. `.gitignore` alone does not make ZIP archives safe. Inspect both archive contents and git history for accidental secrets. If a credential has leaked, alert me and rotate/revoke it before submission; do not assume deleting the working file resolves it.
 
 Verify the archive can be opened, contains `.git`, and includes the required files. Provide the archive path, live URL, verification results, known limitations, and any remaining manual upload steps. Never submit or send material externally without my explicit authorization.
 
