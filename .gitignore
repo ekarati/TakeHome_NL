@@ -1,0 +1,91 @@
+# ---- Dependencies ----
+node_modules/
+.pnpm-store/
+.yarn/*
+!.yarn/releases
+.npm/
+bower_components/
+jspm_packages/
+
+# ---- Environment variables & secrets ----
+.env
+.env.*
+!.env.example
+*.env
+.envrc
+.dev.vars
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+id_rsa*
+id_ed25519*
+credentials.json
+service-account*.json
+*secret*.json
+secrets/
+.secrets/
+.netrc
+
+# ---- Build artifacts ----
+dist/
+build/
+out/
+.next/
+.nuxt/
+.output/
+.svelte-kit/
+.astro/
+.turbo/
+.cache/
+.parcel-cache/
+.vite/
+storybook-static/
+*.tsbuildinfo
+next-env.d.ts
+
+# ---- Test output ----
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# ---- Deployment / hosting metadata ----
+.vercel/
+.netlify/
+.firebase/
+.wrangler/
+
+# ---- Logs ----
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ---- Temporary & OS files ----
+tmp/
+temp/
+*.tmp
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- Editors / local agent settings ----
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.claude/settings.local.json
+
+# ---- Archives (submission ZIP is built outside the repo) ----
+*.zip
+*.tar.gz
