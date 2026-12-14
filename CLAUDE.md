@@ -16,7 +16,7 @@ If these conflict, flag the conflict and follow the higher-priority instruction.
 
 ### PREPARATION (default)
 
-The timer has not started unless I explicitly confirm otherwise. Only perform the preparation permitted by the brief: environment checks, documentation retrieval and study, generic repository hygiene, a separate hello-page hosting test, and guidance for Playground experimentation. Keep reference material and setup experiments outside the submission repository where practical.
+The timer has not started unless I explicitly confirm otherwise. Only perform the preparation permitted by the brief: environment checks, documentation retrieval and study, generic repository hygiene, a separate hello-page hosting test, and guidance for Playground experimentation. Reference material (Nuance docs) stays outside the repository. The hosting smoke test lives in `preparation/hello-world/` (separate Vercel project, never part of the product); delete `preparation/` before the timed work begins or at the latest before packaging.
 
 Do not scaffold the actual product, create a reusable avatar integration, implement a session endpoint, write product prompts, build a tool dispatcher, implement OpenRouter integration, create product assets, or prebuild application features. Do not install speculative app dependencies. If a preparation activity is not clearly permitted, defer it.
 
@@ -132,33 +132,7 @@ Potential tasks: structured visual specifications, educational explanations, pra
 - Cancel or discard stale outputs when the learner changes topic, a case resets, or a session ends. Cache safe, reusable outputs only when useful and appropriate for privacy.
 - Send the persona concise, relevant results. Avoid forwarding entire transcripts or unnecessary personal data to another provider. Clearly disclose simulated or generated content where appropriate.
 
-## 10. Exploratory product directions (not requirements)
-
-Only select or implement these after reading the actual brief. If the brief suggests a different product, adapt the principles instead of forcing either idea.
-
-### A. Interactive AI tutor
-
-A live teacher and learner collaborate on a shared whiteboard. The tutor explains, draws, demonstrates, asks questions, observes user actions and adapts subsequent explanations. A good demo should show a full loop: question → visual explanation → user interaction → tutor feedback → understanding check.
-
-Possible tools: show_visual, show_simulation, update_simulation, create_exercise, evaluate_answer, lookup_knowledge. These are conceptual names, not SDK methods.
-
-Prefer a small domain with accurate demonstrations over a universal tutor. For dynamic visual generation, request a bounded structured spec from a specialist model and render with a trusted renderer. For interactive simulations, use deterministic computations with typed parameters. Show meaningful progress and allow manual manipulation of the same state the tutor controls. Track misconceptions and exercise results without claiming scientifically validated learner assessment.
-
-Keep generated teaching content grounded; distinguish sources, model explanations, and computed facts. Verify example calculations and prevent the tutor from claiming to see or assess something that the application did not provide.
-
-### B. Collaborative mystery game
-
-The player and a live AI detective partner investigate a fictional case. They retrieve records, examine evidence, run simulated tests, compare clues, maintain theories and submit a final reconstruction through conversation and the shared workspace.
-
-Possible tools: search_records, inspect_evidence, interview_witness, run_test, compare_evidence, pin_evidence, record_theory, submit_solution.
-
-Author a small, internally consistent case with fixed ground truth, discoverable clues, clear resolution requirements, and room for multiple investigation orders. Use deterministic domain logic for evidence, discovery permissions, test results, and core success conditions. Do not let an LLM invent canonical facts or decide the solution arbitrarily.
-
-Keep hidden truth and unrevealed data server-side. Do not send the complete solution or full case data to the browser or persona merely with instructions not to reveal it. Validate every discovery action against authoritative state. An AI partner may infer a correct theory from evidence, but must distinguish inference from confirmed fact. Let the player lead and provide hints on request rather than solving everything unprompted.
-
-Start with one case and one live persona. Additional suspects, avatar switching, generated cases and advanced evidence-board interactions are stretch goals, not prerequisites. Use fictional, clearly labeled assets and simulated tests, not real personal records.
-
-## 11. Security, privacy and public demo reliability (timed work)
+## 10. Security, privacy and public demo reliability (timed work)
 
 - Keep secrets in server-only environment variables and local ignored files; provide a placeholder-only `.env.example`. Never use public client prefixes for private credentials or print keys, tokens, authorization headers, or sensitive payloads.
 - Validate client requests server-side for privileged operations; never trust a browser-supplied case state or claim of authorization. Bound input lengths, request sizes and resource consumption.
@@ -168,7 +142,7 @@ Start with one case and one live persona. Additional suspects, avatar switching,
 - Do not make high-stakes or policy-restricted claims, and verify current Nuance usage policies before choosing the product.
 - Do not introduce fake endpoints, misleading loading indicators, or simulated live AI presented as real. Explicitly labeled fixtures are fine for tests and, if useful, a clearly marked fallback demo.
 
-## 12. Testing and review (timed work)
+## 11. Testing and review (timed work)
 
 Test the highest-risk behavior first. Use an appropriate unit test runner and a small set of browser checks; do not build a huge test suite at the expense of shipping.
 
@@ -183,7 +157,7 @@ Suggested coverage, adapted to the actual product:
 
 Run the project's real lint/typecheck/test/build commands, not invented ones. Add useful targeted tests. Fix regressions you introduce. If live audiovisual testing cannot be automated or requires my microphone, request a short manual test with clear steps and expected results. Report what was and was not tested.
 
-## 13. Agent orchestration and context management
+## 12. Agent orchestration and context management
 
 Use a primary implementation agent to own architecture and integration. Use subagents only if available and useful for bounded independent tasks, such as official documentation verification, security/reliability review, UX critique or test gap analysis. Do not launch multiple agents editing the same files or duplicate work. Give each a specific scope and verify its findings before acting.
 
@@ -193,7 +167,7 @@ During timed work, maintain a concise `docs/engineering-notes.md` (or equivalent
 
 Record actual instances where an AI suggestion was rejected or corrected, the reason, and the resulting implementation. Do not invent disagreements or artificially manufacture evidence of human involvement.
 
-## 14. Time management and implementation sequence
+## 13. Time management and implementation sequence
 
 Treat these as default budget checkpoints, adapting to the actual deadline and brief:
 - 0–20 min: read brief, inspect starter, select scope and acceptance criteria.
@@ -205,7 +179,7 @@ Treat these as default budget checkpoints, adapting to the actual deadline and b
 
 If behind schedule, cut stretch features first, then simplify architecture. Never sacrifice the core workflow, credential safety, production verification or required submission. Stop adding new features well before the deadline. Do not continue development during the upload-only grace period.
 
-## 15. Git, deployment and submission
+## 14. Git, deployment and submission
 
 Work in the local repository and preserve its `.git` history as required. Make meaningful commits at completed milestones; do not rewrite history to fabricate progress. Before committing, inspect the diff and status, check for secrets and unrelated changes. Do not push to a public remote or create a GitHub repository unless I explicitly request it.
 
@@ -220,11 +194,11 @@ README should contain:
 - Known limitations, tradeoffs, deliberate scope cuts, and future improvements.
 - Any required disclosure of AI use and actual time spent, following the brief.
 
-Before packaging, confirm the brief's requirements. Include source, lockfile, relevant configuration, documentation, tests and the intact `.git` directory. Exclude real `.env*` secrets (retain safe examples), credentials, dependency folders, generated build/cache files, logs, local hosting metadata and unrelated preparation files. `.gitignore` alone does not make ZIP archives safe. Inspect both archive contents and git history for accidental secrets. If a credential has leaked, alert me and rotate/revoke it before submission; do not assume deleting the working file resolves it.
+Before packaging, confirm the brief's requirements. Include source, lockfile, relevant configuration, documentation, tests and the intact `.git` directory. Exclude real `.env*` secrets (retain safe examples), credentials, dependency folders, generated build/cache files, logs, local hosting metadata and unrelated preparation files (including the entire `preparation/` directory). `.gitignore` alone does not make ZIP archives safe. Inspect both archive contents and git history for accidental secrets. If a credential has leaked, alert me and rotate/revoke it before submission; do not assume deleting the working file resolves it.
 
 Verify the archive can be opened, contains `.git`, and includes the required files. Provide the archive path, live URL, verification results, known limitations, and any remaining manual upload steps. Never submit or send material externally without my explicit authorization.
 
-## 16. Definition of done
+## 15. Definition of done
 
 The actual brief is the authority. At minimum, aim for a publicly accessible, functioning HTTPS demo with one complete, meaningful user journey; real Nuance interaction where required; truthful and validated tool behavior; sensible recovery from likely failures; safe handling of credentials; a clean build; clear README; and a verified submission archive including git history.
 
