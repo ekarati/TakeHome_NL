@@ -65,6 +65,7 @@ function hostOverlay(text, { cancel = false } = {}) {
   el.hostOverlay.hidden = !text;
   if (text) el.hostOverlayText.textContent = text;
   el.hostCancel.hidden = !cancel;
+  el.hostOverlay.querySelector(".spinner").hidden = !cancel;
 }
 function youStatus(text) { el.youStatus.textContent = text ?? ""; }
 
@@ -358,7 +359,7 @@ function syncMicUi() {
   el.micToggle.textContent = !call.micAllowed ? "Mic blocked: try again" : call.micMuted ? "Unmute mic" : "Mute mic";
   el.micToggle.setAttribute("aria-pressed", String(off));
   el.micToggle.dataset.off = String(off);
-  youStatus(!call.micAllowed ? "Mira can't hear you. Type your guesses in the box." : call.micMuted ? "Your mic is muted. Mira can't hear you." : "");
+  youStatus(!session.live ? "" : !call.micAllowed ? "Mira can't hear you. Type your guesses in the box." : call.micMuted ? "Your mic is muted. Mira can't hear you." : "");
 }
 
 el.micToggle.addEventListener("click", async () => {
