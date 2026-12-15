@@ -69,3 +69,23 @@ test("follow draws the player's described step without the word, and reports a f
     fetchMock.mock.restore();
   }
 });
+
+test("a confused guesser: when the model asks to restart, the board is cleared and a fresh picture starts", async () => {
+  const board = fakeBoard();
+  const fresh = { parts: [{ label: "new1", strokes: [[[10, 10], [20, 20]], [[30, 30], [40, 40]]] }, { label: "new2", strokes: [[[50, 50], [60, 60]], [[70, 70], [80, 80]]] }] };
+  const fetchMock = mock.method(globalThis, "fetch", async (_url, init) => {
+    const body = JSON.parse(init.body);
+    return new Response(JSON.stringify(body.mode === "pivot" ? { sketch: fresh } : { restart: true }), { status: 200 });
+  });
+  try {
+    const d = createDrawing({ board, isLive: () => true });
+    d.begin("r1", "kite", sketch);
+    await d.next();
+    const res = await d.next({ adjust: "I'm confused" });
+    assert.equal(res.pivoted, true);
+    assert.equal(board.cleared, 1);
+    assert.deepEqual(board.drawn, ["p1", "new1"]);
+  } finally {
+    fetchMock.mock.restore();
+  }
+});

@@ -21,7 +21,9 @@ export function createDrawing({ board, isLive, speed = 0.24 }) {
         signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok) return null;
-      const sketch = normalizeSketch((await response.json())?.sketch, c.word, { minStrokes: 1 });
+      const data = await response.json();
+      if (data?.restart === true && mode === "adapt") return "restart";
+      const sketch = normalizeSketch(data?.sketch, c.word, { minStrokes: 1 });
       return sketch?.parts?.[0] ?? null;
     } catch {
       return null;
@@ -138,6 +140,17 @@ export function createDrawing({ board, isLive, speed = 0.24 }) {
             c.seenWrong = wrongGuesses.length;
             part = await fetchAdapt(c, { adjust, guesses: wrongGuesses.slice(-5) });
             if (ctx !== c || !isLive(c.roundId)) return { status: "cancelled", adapted: false, partsLeft: 0, finished: true };
+            if (part === "restart") {
+              // The model judged the drawing beyond saving: start a fresh, different picture.
+              part = null;
+              const fresh = c.pivots < MAX_PIVOT ? await fetchPivot(c, wrongGuesses.slice(-6)) : null;
+              if (ctx !== c || !isLive(c.roundId)) return { status: "cancelled", adapted: false, partsLeft: 0, finished: true };
+              if (fresh) {
+                board.clear();
+                Object.assign(c, { sketch: fresh, planned: 0, adapted: 0, drawn: [], seenWrong: wrongGuesses.length, pivotAt: wrongGuesses.length, pivots: c.pivots + 1 });
+                pivoted = true;
+              }
+            }
             if (part) {
               adapted = true;
               c.adapted++;

@@ -766,3 +766,29 @@ Next I'll write README, DECISIONS, DX and TRANSCRIPT, then build the submission 
 When the persona is drawing, its really bad sometimes. Like it was drawing a walrus and it was too bad, what model was it using to draw?
 And another thing, when I say I'm confused it just adds random lines to the drawing that dont make sense or help me guess at all. Its drawing worse than a person now. Please fix.
 And also add blue as a color option for drawing. Make the AI sometimes use different colors if it helps with understanding (like blue for water, yello for sun, but not something it has to do each time)
+
+### Response (2026-12-15 00:16:28 CST, model: claude-opus-5-5)
+The drawing fixes are live at https://draw-me-something.vercel.app (build `02a9cba`, pushed to GitHub). All 34 tests pass and the key scan was clean.
+
+**Which model drew the walrus:** Mira's full drawings came from DeepSeek v4.1 Flash, the cheap model. The parts she added when you were confused came from Claude Haiku 5.5. It only sees her earlier strokes as a list of coordinates, so its additions came out as random lines.
+
+**Drawing quality:**
+- **Full drawings now use Sonnet 5.5,** which drew best in my earlier comparison. Each takes about 4 s, but they're fetched a round ahead, so you won't wait. In a live game Mira drew a clean, readable snail.
+- **Parts added when you're confused** also use Sonnet. Given a blob-shaped body and "I'm confused" for walrus, it added the two tusks at the front instead of random lines. These take about 3.5 s, where Haiku took about 1.5 s.
+- **Cost:** Sonnet costs about 20 times more per sketch than DeepSeek. That's roughly a few cents per game, paid on your OpenRouter key.
+
+**Bug found along the way:** Team up rounds never fetched a drawing in advance. They fell back to the drawings bundled with the app and swapped in the easy bundled words, which is why you kept getting "cat" and "star". They now keep their hard words. The shared-drawing rounds skip the planned drawing entirely, since turns only add to yours.
+
+**Colors:**
+- **Blue** is now a pen color.
+- **Mira's drawings** can color a part when it helps you recognise it, but most parts stay plain. An island came back with yellow sand, green palm leaves and blue water; the walrus had no colors except a red party hat.
+- **Mira's default ink is now purple,** so those colored parts stand out and her strokes still look different from yours.
+
+It's 00:16. The deadline is 01:18, about an hour away, and DECISIONS, DX, TRANSCRIPT and the README are still placeholders. Please don't send more feature requests: I'm starting on the delivery files and the zip right now. Meanwhile, please do your incognito check of the live site and record `demo.mp4`.
+
+---
+## 2026-12-15 00:19:19 CST | model: claude-opus-5-5
+
+### Prompt
+Remember if the user is confused, the AI decides whether to add to drawing (It can think of more things to add, like if its a walrus it can add water with fish), or decide if it should try from scratch (If the drawing is too messy and complicated)
+Also Sonnet just feels too good, were we using deepseak before?

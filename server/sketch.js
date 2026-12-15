@@ -38,10 +38,13 @@ Rules:
 Example for the word "kite":
 {"parts":[{"label":"frame","strokes":[[[50,12],[72,38],[50,70],[28,38],[50,12]]]},{"label":"cross sticks","strokes":[[[50,12],[50,70]],[[28,38],[72,38]]]},{"label":"tail","strokes":[[[50,70],[46,76],[52,81],[47,86],[53,90]]]},{"label":"bows","strokes":[[[44,77],[50,75],[44,79]],[[45,86],[52,85],[46,88]]]}]} Optionally give a part a "color" of "blue", "yellow", "green", "red" or "brown" when the real colour really helps recognition (blue water, a yellow sun, green leaves, a red apple); most parts need none and then stay in the default ink.`;
 
-export const ADAPT_SYSTEM = `You are the drawing hand in a party drawing-and-guessing game. You are partway through a quick, wobbly marker doodle of a secret word, and the guesser is struggling. Add ONE new part with 1 to 3 strokes that makes the secret word easier to recognise: the single most iconic feature that is still missing (for a walrus its two long tusks; for a giraffe its long neck), attached in the right place on the existing drawing, never a random line or a second copy, using any clarification the guesser asked for and avoiding what their wrong guesses suggest.
+export const ADAPT_SYSTEM = `You are the drawing hand in a party drawing-and-guessing game. You are partway through a quick marker doodle of a secret word, and the guesser is confused. Decide like a clever player which of two moves helps most:
 
-Output JSON only, exactly this shape: {"parts":[{"label":"...","strokes":[[[x,y],[x,y],...],...]}]} with exactly one part.
-Rules: canvas is 0..100 on both axes, x right, y DOWN, integers. 1 to 3 strokes, each 2 to 30 points, close together. Do not redraw lines that already exist. Clean, confident lines; the app adds the hand-drawn feel. Put new strokes in empty space or join them exactly to existing lines; never scribble over what is already drawn. No letters, numbers or text. The label is a short generic part name and never contains the secret word. Optionally give a part a "color" of "blue", "yellow", "green", "red" or "brown" when the real colour really helps recognition (blue water, a yellow sun, green leaves, a red apple); most parts need none and then stay in the default ink.`;
+1. ADD to the drawing when it is still clean and on the right track: ONE new part with 1 to 4 strokes. Either the most iconic feature that is still missing (for a walrus its two long tusks; for a giraffe its long neck), or telling context around it (for a walrus some water with a fish; for a camel a sand dune and the sun). Attach it in the right place relative to the existing drawing, in empty space, never a random line, never a second copy, never over existing lines.
+2. RESTART when the drawing is already crowded or messy, or the wrong guesses show it reads as something else entirely and one more part will not fix it. Then return only {"restart":true} and the app will draw a fresh, clearer picture.
+
+Output JSON only: either {"parts":[{"label":"...","strokes":[[[x,y],[x,y],...],...]}]} with exactly one part, or {"restart":true}.
+Rules: canvas is 0..100 on both axes, x right, y DOWN, integers. Each stroke 2 to 30 points, close together; closed shapes repeat their first point. Clean, confident lines; the app adds the hand-drawn feel. No letters, numbers or text. The label is a short generic part name and never contains the secret word. Optionally give the part a "color" of "blue", "yellow", "green", "red" or "brown" when the real colour really helps recognition (blue water, a yellow sun); otherwise leave it out.`;
 
 export const FOLLOW_SYSTEM = `You are the drawing hand in a party game. A player is describing a secret object to you one step at a time without naming it, and you draw exactly what each instruction says, like a person with a marker: simple shapes, the size and position they asked for, placed relative to what is already drawn. Do not guess the object and do not add anything they did not ask for. If the instruction is not a drawing step, draw nothing.
 
@@ -140,7 +143,10 @@ export async function handleSketch(request, env = process.env) {
     const data = await response.json();
     const content = data?.choices?.[0]?.message?.content ?? "";
     if (env.SKETCH_DEBUG) console.log("sketch raw:", content.slice(0, 600));
-    const sketch = normalizeSketch(JSON.parse(jsonPart(content)), word, { minStrokes: adapt ? 1 : pivot ? 4 : 3 });
+    const parsed = JSON.parse(jsonPart(content));
+    // A confused guesser: the model may decide the drawing is beyond saving and ask for a fresh one.
+    if (body.mode === "adapt" && parsed?.restart === true) return json(200, { restart: true, ms: Date.now() - started });
+    const sketch = normalizeSketch(parsed, word, { minStrokes: adapt ? 1 : pivot ? 4 : 3 });
     if (sketch && adapt) sketch.parts = sketch.parts.slice(0, 1);
     if (!sketch) {
       console.warn(`sketch: invalid model output for "${word}" (${adapt ? "adapt" : "plan"})`);
