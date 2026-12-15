@@ -340,3 +340,27 @@ Inbetween while playing Mira after saying the answer might say the app isnt taki
 The persona also keeps saying let me have a look again or something, but it doesnt need to say that. flow of speech should be natural, hence the persona should just directly say what they see. And maybe let them also comment on how focused the user looks occaisonally if nothing else is there to say.
 I feel like the drawing and guessing time should be 2 minutes, or even 3. And we'll used harder words anyway. With funny hard words hopefully we see the persona change their approach to the drawing live if the user stats confused.
 The team up variant of the game is virtually the same as the play against. I was wondering if we could team up and play against another persona on screen? I also want to test the different personas Nuance labs offers, can you replace the personas one by one so I can see what they look like?
+
+### Response (2026-12-14 21:03:30 CST, model: claude-sonnet-5-5)
+The changes below are live at https://draw-me-something.vercel.app (build `83e6bbe`) and pushed to GitHub. Nothing was committed that contains a key. I tested sessions with Sam and Sonia in headless Chrome and both connected and spoke. I haven't heard the other changes with a real voice yet, so please check those by ear.
+
+**Your feedback, one by one**
+- **Words too easy:** the lists are now funny and harder, such as wheelbarrow, bagpipes, disco ball, banana peel, garden gnome and periscope. The word judging is unchanged.
+- **"The app isn't taking my answer", then it suddenly does:** the cause was timing. Nuance sends the final transcript after Mira has already started replying, so she spoke before the app had judged. The app now judges as the live transcript pieces arrive, and a correct guess scores immediately. The prompt also tells her to wait for the verdict and never to suggest the app isn't taking an answer.
+- **"Let me have a look again":** the prompt and the look instruction now say to state what she sees straight away and never to announce looking. When nothing has changed, she may make one kind remark about the pace, a long pause or rubbing out.
+- **Round time:** each round is now 2 minutes.
+- **Quick or full game:** I added a lobby choice because the brief requires a stranger to reach an ending within 5 minutes. Four 2-minute rounds can run 8 minutes or more, so Quick is the default (2 rounds, about 5 minutes) and Full is 4 rounds. If you'd rather default to Full, it's one line; say so.
+- **Personas:** a "Who hosts?" picker in the lobby offers Mira, Sam and Sonia. Nuance offers only these three. Picking one reloads the page and relabels everything with that name. `?host=sam` also works.
+
+**Caveats**
+- **Focus remark:** Mira can't see the user's face, because the camera is off. The "how focused you look" remark is based only on drawing activity, and the prompt forbids claiming she sees you. Turning the camera on would be a separate privacy decision.
+- **Prompt reviews:** I had to change the frozen prompt. This cost one review per persona, and all three passed.
+
+**Team vs a second persona** is not built. It would mean a second live Nuance session (a second face and voice, with two audio streams overlapping), roughly doubling credits and leaving only one of the three concurrent seats free. The cleanest version is a three-way race: you and Mira against Sam, where Mira and Sam both guess your drawings, and you and Sam both guess Mira's. Doing it properly would take about 1.5 to 2 hours, leaving less for the docs and delivery work. Do you want me to build it, or should I spend that time on polish and docs?
+
+---
+## 2026-12-14 21:10:10 CST | model: claude-sonnet-5-5
+
+### Prompt
+Sam and Mira are the same voices. Can you check if we have different looking personas and voices in the api (documentation should mention.
+Also, while it was drawing a persicope, I couldnt guess and it said it cant draw more. It also did a horrible job at drawing it. Not saying it should be perfect, but the fun part of skribbl was how people would draw different things to mean one (like for periscope, it could be a platypus plus a scope, peri the platypus, peri, plus scope, get it). So maybe if the person can guess she can try something else?

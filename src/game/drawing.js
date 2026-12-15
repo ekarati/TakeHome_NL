@@ -4,7 +4,9 @@
 // a few adaptive strokes from the server; planned parts are the fallback.
 import { normalizeSketch } from "../sketch-schema.js";
 
-const MAX_ADAPT = 4;
+const MAX_ADAPT = 5;
+const MAX_PIVOT = 2; // fresh, different pictures when guesses keep failing
+const PIVOT_AFTER = 3; // wrong guesses since the last picture
 
 export function createDrawing({ board, isLive, speed = 0.24 }) {
   let ctx = null;
@@ -26,10 +28,27 @@ export function createDrawing({ board, isLive, speed = 0.24 }) {
     }
   }
 
+  async function fetchPivot(c, guesses) {
+    try {
+      const response = await fetch("/api/sketch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ word: c.word, mode: "pivot", guesses }),
+        signal: AbortSignal.timeout(16000),
+      });
+      if (!response.ok) return null;
+      return normalizeSketch((await response.json())?.sketch, c.word, { minStrokes: 4 });
+    } catch {
+      return null;
+    }
+  }
+
+  const canPivot = (c, list) => !!c && c.pivots < MAX_PIVOT && c.batches >= 2 && list.length - c.pivotAt >= PIVOT_AFTER;
+
   return {
     /** Start a round's sketch. `sketch` is the planned drawing {parts}. */
     begin(roundId, word, sketch) {
-      ctx = { roundId, word, sketch, planned: 0, adapted: 0, drawn: [], seenWrong: 0, busy: false, batches: 0 };
+      ctx = { roundId, word, sketch, planned: 0, adapted: 0, drawn: [], seenWrong: 0, busy: false, batches: 0, pivots: 0, pivotAt: 0 };
       chain = Promise.resolve();
     },
     cancel() {
@@ -39,7 +58,7 @@ export function createDrawing({ board, isLive, speed = 0.24 }) {
     get busy() { return !!ctx?.busy; },
     get partsLeft() { return ctx ? ctx.sketch.parts.length - ctx.planned : 0; },
     get batches() { return ctx?.batches ?? 0; },
-    hasNewWrong(list) { return !!ctx && ctx.adapted < MAX_ADAPT && list.length > ctx.seenWrong; },
+    hasNewWrong(list) { return !!ctx && ((ctx.adapted < MAX_ADAPT && list.length > ctx.seenWrong) || canPivot(ctx, list)); },
     /**
      * Draw the next batch. Resolves only after the animation really finished.
      * @returns {{status: "completed"|"cancelled"|"rejected", adapted: boolean, partsLeft: number, finished: boolean}}
@@ -52,10 +71,22 @@ export function createDrawing({ board, isLive, speed = 0.24 }) {
         c.busy = true;
         try {
           const newWrong = wrongGuesses.length > c.seenWrong;
-          const plannedLeft = c.sketch.parts.length - c.planned;
-          const mayAdapt = c.adapted < MAX_ADAPT && (adjust || newWrong || plannedLeft === 0 && c.planned > 0);
+          const plannedLeftNow = c.sketch.parts.length - c.planned;
+          const mayAdapt = !pivoted && c.adapted < MAX_ADAPT && (adjust || newWrong || plannedLeftNow === 0 && c.planned > 0);
           let part = null;
           let adapted = false;
+          let pivoted = false;
+          if (canPivot(c, wrongGuesses)) {
+            const fresh = await fetchPivot(c, wrongGuesses.slice(-6));
+            if (ctx !== c || !isLive(c.roundId)) return { status: "cancelled", adapted: false, partsLeft: 0, finished: true };
+            if (fresh) {
+              board.clear();
+              Object.assign(c, { sketch: fresh, planned: 0, adapted: 0, drawn: [], seenWrong: wrongGuesses.length, pivotAt: wrongGuesses.length, pivots: c.pivots + 1 });
+              pivoted = true;
+            } else {
+              c.pivotAt = wrongGuesses.length; // do not hammer a failing endpoint
+            }
+          }
           if (mayAdapt && (adjust || newWrong)) {
             c.seenWrong = wrongGuesses.length;
             part = await fetchAdapt(c, { adjust, guesses: wrongGuesses.slice(-5) });
@@ -65,14 +96,14 @@ export function createDrawing({ board, isLive, speed = 0.24 }) {
               c.adapted++;
             }
           }
-          if (!part && plannedLeft > 0) part = c.sketch.parts[c.planned++];
+          if (!part && c.sketch.parts.length - c.planned > 0) part = c.sketch.parts[c.planned++];
           if (!part) return { status: "completed", adapted: false, partsLeft: 0, finished: true };
           const finished = await board.drawPart(part, { speed });
           if (!finished || ctx !== c) return { status: "cancelled", adapted: false, partsLeft: 0, finished: true };
           for (const st of part.strokes) c.drawn.push(st);
           c.batches++;
           const left = c.sketch.parts.length - c.planned;
-          return { status: "completed", adapted, partsLeft: left, finished: left === 0 };
+          return { status: "completed", adapted, pivoted, partsLeft: left, finished: left === 0 && c.pivots >= MAX_PIVOT };
         } finally {
           c.busy = false;
         }

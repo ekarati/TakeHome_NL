@@ -82,12 +82,14 @@ export function createTools(ctx) {
         if (result.status === "cancelled" || result.status === "rejected" || !ctx.isCurrent(r)) return { output: { round_over: true, status: "cancelled", message: "The round is over. Stop drawing." } };
         ctx.noteDrew();
         const left = result.partsLeft;
-        const message = result.finished
-          ? "Your sketch is finished. Stop drawing and say one short playful line, like asking if they can see it yet. Do not describe or name the drawing."
+        const message = result.pivoted
+          ? "The guesses were stuck, so you scribbled that out and started a different picture that gets the idea across another way. Say one playful line like 'okay, new angle' without describing or naming anything, then keep going if parts remain."
+          : result.finished
+          ? "Your sketch is complete for now. Say one short playful line, like asking if they can see it yet. Do not describe or name the drawing. If wrong guesses keep piling up you can call draw_next_part again to try a new approach."
           : result.adapted ? "You added a clearer detail because of the guesses. React in a few words without describing it, then keep going if the round is still running."
           : "Call draw_next_part again now.";
-        const quiet = !result.finished && !result.adapted && ctx.drawing.batches % 3 !== 0;
-        return { output: { status: result.status, adapted: result.adapted, parts_left: left, message, ...meta(r) }, options: quiet ? { reply: false } : undefined };
+        const quiet = !result.finished && !result.adapted && !result.pivoted && ctx.drawing.batches % 3 !== 0;
+        return { output: { status: result.status, adapted: result.adapted, new_picture: !!result.pivoted, parts_left: left, message, ...meta(r) }, options: quiet ? { reply: false } : undefined };
       }
 
       case "point_at": {

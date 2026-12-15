@@ -5,7 +5,10 @@ import { json, rateLimited, clientIp, sameOrigin } from "./http.js";
 import { normalizeSketch } from "../src/sketch-schema.js";
 
 // Chosen by a benchmark of 5 fast models (see DECISIONS.md): ~2 s, valid JSON 17/17.
-const DEFAULT_MODEL = "anthropic/claude-haiku-5.5";
+const DEFAULT_MODEL = "anthropic/claude-haiku-5.5"; // quick adaptive strokes during a round
+// Full sketches and fresh pictures are made ahead or are not time critical, and a stronger
+// model draws noticeably better (checked by eye on "periscope"): ~4 s.
+const PLAN_MODEL = "anthropic/claude-sonnet-5.5";
 const STYLES = [
   "in a quick, sloppy way",
   "from a slightly unusual angle, a bit lopsided",
@@ -37,6 +40,14 @@ export const ADAPT_SYSTEM = `You are the drawing hand in a party drawing-and-gue
 Output JSON only, exactly this shape: {"parts":[{"label":"...","strokes":[[[x,y],[x,y],...],...]}]} with exactly one part.
 Rules: canvas is 0..100 on both axes, x right, y DOWN, integers. 1 to 3 strokes, each 2 to 30 points, close together. Do not redraw lines that already exist. Hand-drawn and a little wonky, never geometric. No letters, numbers or text. The label is a short generic part name and never contains the secret word.`;
 
+export const PIVOT_SYSTEM = `You are the drawing hand in a skribbl-style party game. The guesser could not recognise your first doodle of the secret word, so start over with a DIFFERENT idea that gets the word across another way, like a clever player would:
+- a rebus: split the word into its sounds or syllables and draw one easy-to-recognise thing for each, side by side (for "periscope": a platypus for "peri", next to a spyglass tube for "scope");
+- or the thing in use, or the scene around it, or something strongly associated with it.
+Pick the single funniest idea that still lets a person work it out. Avoid whatever the wrong guesses already suggest. Do not draw the same picture again.
+
+Output JSON only, exactly this shape: {"parts":[{"label":"...","strokes":[[[x,y],[x,y],...],...]}]}
+Rules: canvas is 0..100 on both axes, x right, y DOWN, integers. 3 to 6 parts (one per object or detail), 8 to 24 strokes in total, each stroke 2 to 40 points close together, closed shapes repeat their first point. Arrange separate objects so they do not overlap: left and right halves, or top and bottom. Hand-drawn, wobbly and lopsided, never geometric. No letters, numbers, text or symbols. Each label is a short generic part name and never contains the secret word or a synonym.`;
+
 export async function handleSketch(request, env = process.env) {
   if (request.method !== "POST") return json(405, { code: "method_not_allowed" });
   if (!sameOrigin(request)) return json(403, { code: "forbidden_origin" });
@@ -53,6 +64,7 @@ export async function handleSketch(request, env = process.env) {
   }
   if (!WORD.test(word)) return json(400, { code: "bad_word" });
   const adapt = body.mode === "adapt";
+  const pivot = body.mode === "pivot";
   const guesses = Array.isArray(body.guesses) ? body.guesses.slice(0, 6).map((g) => String(g).replace(/[^\w '-]/g, "").slice(0, 30)) : [];
   const adjust = typeof body.adjust === "string" ? body.adjust.replace(/[^\w ,'.-]/g, "").slice(0, 80) : "";
   const drawn = Array.isArray(body.drawn)
@@ -60,28 +72,32 @@ export async function handleSketch(request, env = process.env) {
     : [];
   if (rateLimited(`sketch:${clientIp(request)}`, 30, 10 * 60_000)) return json(429, { code: "too_many_sketches" });
 
+  // A fresh picture is not latency critical and benefits from a stronger model.
+  const model = adapt ? env.OPENROUTER_MODEL || DEFAULT_MODEL : env.OPENROUTER_PLAN_MODEL || PLAN_MODEL;
   const started = Date.now();
   try {
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: env.OPENROUTER_MODEL || DEFAULT_MODEL,
+        model,
         messages: [
-          { role: "system", content: adapt ? ADAPT_SYSTEM : SKETCH_SYSTEM },
+          { role: "system", content: pivot ? PIVOT_SYSTEM : adapt ? ADAPT_SYSTEM : SKETCH_SYSTEM },
           {
             role: "user",
-            content: adapt
+            content: pivot
+              ? `Secret word: "${word}".\nWrong guesses so far: ${guesses.join(", ") || "none"}.\nDraw a different kind of picture.`
+              : adapt
               ? `Secret word: "${word}".\nStrokes drawn so far (JSON): ${JSON.stringify(drawn)}\nWrong guesses so far: ${guesses.join(", ") || "none"}.\nGuesser asked for: ${adjust || "nothing specific"}.\nAdd the next part.`
               : `Secret word: "${word}". Draw it ${STYLES[Math.floor(Math.random() * STYLES.length)]}.`,
           },
         ],
         temperature: 1,
-        max_tokens: adapt ? 700 : 1500,
-        reasoning: { enabled: false },
+        max_tokens: adapt ? 700 : 4000,
+        reasoning: /haiku|flash|mini/.test(model) ? { enabled: false } : { effort: "low" },
         response_format: { type: "json_object" },
       }),
-      signal: AbortSignal.timeout(adapt ? 6_000 : 9_000),
+      signal: AbortSignal.timeout(adapt ? 6_000 : 15_000),
     });
     if (!response.ok) {
       console.error(`sketch: OpenRouter ${response.status}`);
@@ -89,7 +105,7 @@ export async function handleSketch(request, env = process.env) {
     }
     const data = await response.json();
     const content = data?.choices?.[0]?.message?.content ?? "";
-    const sketch = normalizeSketch(JSON.parse(content.replace(/^```(?:json)?|```$/g, "").trim()), word, { minStrokes: adapt ? 1 : 3 });
+    const sketch = normalizeSketch(JSON.parse(content.replace(/^```(?:json)?|```$/g, "").trim()), word, { minStrokes: adapt ? 1 : pivot ? 4 : 3 });
     if (sketch && adapt) sketch.parts = sketch.parts.slice(0, 1);
     if (!sketch) {
       console.warn(`sketch: invalid model output for "${word}" (${adapt ? "adapt" : "plan"})`);

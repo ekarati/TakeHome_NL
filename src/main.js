@@ -424,7 +424,7 @@ function prepareSketch(entry) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ word: entry.word }),
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(16_000),
   })
     .then((r) => (r.ok ? r.json() : null))
     .then((data) => normalizeSketch(data?.sketch, entry.word))
