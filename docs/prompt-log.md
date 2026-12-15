@@ -270,3 +270,22 @@ This plan is about 3h25m of build work before the 23:45 freeze, which is tight. 
 
 ### Prompt
 ok now execute everything
+
+### Response (2026-12-14 20:42:34 CST, model: claude-sonnet-5-5)
+Production is live at commit `5364bdd`. The footer hash matches HEAD, the token route returns a token, and the key scan is clean.
+
+What changed in this stretch:
+- **Layout:** the side-panel overflow fix is committed. I haven't re-screenshotted it at 1440 px or 390 px yet.
+- **Mic denied:** with the mic blocked, Mira doesn't join at all. The SDK needs a working microphone, and I tested this live with `DENY=1`. The old notice said "you can still play by typing", which was false. It now says Mira needs a working microphone. The only fallback is "Just doodle", a canvas-only warm-up with no Mira. The Try mic again button stays.
+- **Checks:** 22 tests pass and the production build is clean. The key scan of tracked files found nothing, and the real Nuance key is not in the built bundle. The "nk_" matches there come from SDK code.
+
+Next is the rest of the reliability pass. I'll run two tabs, double-clicking Start, ending the call mid-round and reconnecting, restarting during Mira's drawing, and a simulated capacity error. I'll also do keyboard-only and 390 px checks. After that come the README, `DECISIONS.md`, `DX.md` and `TRANSCRIPT.md`. Delivery must start by 23:45.
+
+I also saw one `/api/sketch` 502 in the console during the denied-mic run. The client falls back to the bundled sketches when that happens, but I want to know how often it occurs.
+
+---
+## 2026-12-14 20:44:18 CST | model: claude-sonnet-5-5
+
+### Prompt
+<ide_opened_file>The user opened the file /Users/ekarati/Developer/TakeHome_NL/docs/prompt-log.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
+commit and push to github as well. Ensure no api keys or secrets are commited like before
