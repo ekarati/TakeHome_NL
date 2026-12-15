@@ -728,3 +728,26 @@ At the end of team up, lets select which persona to talk to with the teammate pr
 <status>completed</status>
 <summary>Background command "Live team flow through post-game picker" completed (exit code 0)</summary>
 </task-notification>
+
+### Response (2026-12-14 23:41:05 CST, model: claude-opus-5-5)
+Both bugs and the "Talk to" picker are fixed and live at https://draw-me-something.vercel.app (build `c9ec101`, pushed to GitHub). All 34 tests pass, the key scan was clean, and I checked a full Team up game live in a headless browser.
+
+**Mira drew a separate rocket instead of continuing yours.** Her turns used to ask for a new part of the drawing. That request often failed, because the model wrote a sentence before the JSON, so she fell back to her own pre-planned rocket and drew it over yours.
+- Her turns now use a request just for taking turns: it gets your strokes and where on the canvas they are, and is told to add one missing part attached to your lines.
+- If that ever fails, she passes the turn and doesn't draw her own picture.
+- The server now reads the JSON even when the model wraps it in text, which also makes her other drawing more reliable.
+- **Live result:** she added "porthole window", "side points" and "top point", each attached to the existing drawing. On a rocket outline like yours, three tries all added fins at its base.
+
+**Sonia went quiet after her hello.** She's told to hold the floor whenever Mira talks, which in Team up is after almost every turn. The docs say a hold keeps a persona from "speaking up on its own", and her prompts to look and guess were the kind a hold can swallow. They're now direct requests to answer, sent after releasing the hold. In the live run she guessed all round: lighthouse, rocket, birdhouse, crayon, tower, pencil…
+
+**"Talk to" after a Team up game.** The results screen now has a "Talk to" choice, "Mira · your teammate" (selected first) or "Sonia · your rival". Only the one you pick hears your microphone, so they can't both answer you. The other's video is dimmed, still hears what the other one says, and stays quiet. When you switch, the one you picked greets you; in the live test Sonia started on "my side of the star…".
+
+**One small fix after the test:** in the round where Sonia's picture is drawn, she began describing it as if guessing ("wings and a beak... a bird?"). She's now told not to look at the canvas or guess in that round, only to tease. This change is in the deployed build but I haven't re-run it live.
+
+It's 23:40, about 1.5 hours before the 01:18 deadline. Features are frozen now. Next I'll write README, DECISIONS, DX and TRANSCRIPT (all still placeholders), then build the zip and check it. Please do your incognito check of the live site and record `demo.mp4` in parallel.
+
+---
+## 2026-12-14 23:43:28 CST | model: claude-opus-5-5
+
+### Prompt
+commit and push
