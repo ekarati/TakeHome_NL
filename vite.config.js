@@ -10,7 +10,7 @@ const ROUTES = { "/api/token": handleToken, "/api/sketch": handleSketch };
 function commitHash() {
   try {
     const hash = execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
-    const dirty = execSync("git status --porcelain --untracked-files=no", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+    const dirty = execSync("git status --porcelain --untracked-files=no -- . :!docs/prompt-log.md", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
     return dirty ? `${hash}+local` : hash;
   } catch {
     return "unknown";
