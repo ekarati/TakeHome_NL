@@ -915,3 +915,24 @@ Astra 6.3 for UI
 Thought process was to use Nuace Lab's API for AI persona's, and seperate model via openrouter for drawing. Experimented with Haiku, Sonnet and deepseek, settled on sonnet for drawing.
 
 Also shared with few friends for feedback inbetween (wish I had more friends lol), compliments were given for game play modes and UI. They also found it enjoyable to talk to the AI personas. Few bugs were found with my testing and from feedback.
+
+### Response (2026-12-15 00:53:33 CST, model: claude-opus-5-5)
+I've added your notes, in plain language, to the docs reviewers read. They're committed and pushed (`d3ef4d6`), and the live site shows that same hash in its footer.
+
+**DECISIONS.md:**
+- **How the persona draws:** explains the split. Nuance Live runs the personas and a separate OpenRouter model draws. You tried Haiku, Sonnet and DeepSeek and settled on Sonnet.
+- **Decision 3 (the drawing model):** gives the reasons. Haiku's added parts looked random, and DeepSeek was cheapest but drew a walrus nobody could guess.
+- **Where I went past the first pass:** the friend play-testing ("I wish I'd had more testers"), their compliments on the modes, the UI and the personas, and the bugs that testing found.
+- **Time spent and AI use** (renamed from "Time spent"): Opus 5.5 for planning and complex tasks, Sonnet 5.5 for carrying out plans, Astra 6.3 for the UI, and a pointer to `TRANSCRIPT.md`.
+
+**README.md:** a short new "How it was built" section with the same facts.
+
+**Zip:** I rebuilt `/Users/ekarati/Developer/submission.zip` (2.7 MB) with the latest commit and `.git`. Unzipped, it contains neither key in any file or in the git history, and no `.env`, `.vercel` or `node_modules`.
+
+It's 00:53, about 25 minutes to the 01:18 deadline. If `demo.mp4` is ready, tell me where it is and I'll add it and rebuild the zip, which takes about a minute. If it isn't, upload the zip as it is now and put a link to the video on line 3 of DECISIONS.md later, but only if the rules allow changing it after submission.
+
+---
+## 2026-12-15 01:07:53 CST | model: claude-opus-5-5
+
+### Prompt
+It's @demo_vid.mp4
