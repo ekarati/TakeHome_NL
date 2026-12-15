@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- The symbol names match the achievement ids in game/rules.js. -->
+  <symbol id="mindReader" viewBox="0 0 64 64">
+    <path fill="#ffd53e" d="M31 5 12 35l15-1-8 25 34-36-16 2 10-21Z"/>
+    <path stroke="white" d="m32 12-9 15"/>
+    <path stroke="#3157df" d="m10 15 6 5m35 19 8 2m-16 5 5 6M5 24l6 2"/>
+  </symbol>
+  <symbol id="abstraction" viewBox="0 0 64 64">
+    <path fill="#ff9078" d="M19 16C51-9 76 37 47 50S1 43 19 16Z"/>
+    <path d="M32 34c1 7 10-1 5-7-8-10-21 9-10 17 16 11 33-10 19-25C29 1-2 28 17 50c10 11 33 7 41-8" stroke="#314bc9" stroke-width="5"/>
+    <path fill="#ffe054" d="M13 4q2 11 12 11-11 3-12 13Q11 17 3 16 12 14 13 4Z"/>
+  </symbol>
+  <symbol id="whisperer" viewBox="0 0 64 64">
+    <path fill="#8ddfcc" d="M9 15Q18 12 49 13Q59 13 58 26L57 41Q57 49 42 48L25 47 13 58 14 47Q6 47 6 37L5 24Q5 17 9 15Z"/>
+    <path fill="white" d="M12 28Q14 21 24 22L45 21Q55 22 51 34Q50 41 22 39 9 39 12 28Z"/>
+    <path d="M22 28v4m19-4v4M31 12 29 5m-3 0h6m-4 26q3 4 6 0"/>
+    <path fill="#ffdf56" d="M52 3Q51 13 43 14q8 2 10 10 0-8 9-11-7-1-10-10Z"/>
+  </symbol>
+  <symbol id="duo" viewBox="0 0 64 64">
+    <path fill="#ff8770" d="M23 52C-17 26 16 5 23 25 39 4 57 32 23 52Z"/>
+    <path fill="#ffdb50" d="M42 46C4 16 39 1 44 18 59 0 75 31 42 46Z"/>
+    <path d="m36 27 1 1m14 0v1m-11 2q3 5 6 0M12 33v1m10 1v1m-9 2q2 4 5 2"/>
+    <path stroke="#3157df" d="m18 11-3-6m11 6 1-6m15 48 1 5m8-8 5 5"/>
+  </symbol>
+  <symbol id="minimalist" viewBox="0 0 64 64">
+    <path stroke="#3157df" d="M9 57q16-7 17-3c1 6 8-6 15-2s13 0 17-1"/>
+    <g transform="rotate(-46 32 29)">
+      <path fill="#ffda46" d="M18 20h29v17H18Z"/>
+      <path fill="#ff8c84" d="M47 20h8q11 8 0 17h-8Z"/>
+      <path fill="white" d="M43 20h6v17h-6Z"/>
+      <path fill="#ffcfab" d="M18 20 1 29l17 8-1-5 3-3-3-4Z"/>
+      <path fill="#202137" d="m1 29 6-3 1 6Z"/>
+      <path d="M24 31h16" stroke-width="2"/>
+    </g>
+    <path stroke="#3157df" d="m20 13-2-7m-6 13-6-3m42 22 8-3"/>
+  </symbol>
+  <symbol id="plotTwist" viewBox="0 0 64 64">
+    <path fill="#ff8972" d="M6 16Q19 22 39 12 45 42 30 53 10 52 6 16Z"/>
+    <path d="M14 27l5 2m5-2 4-2m-7 17q2-8 9-4"/>
+    <path fill="#a6c2ff" d="M27 7Q43 16 60 14 57 41 37 44 23 38 27 7Z"/>
+    <path d="M32 21q3-4 6 0m9 2q3-4 6 0m-18 5q3 10 12 2"/>
+  </symbol>
+  <symbol id="noClues" viewBox="0 0 64 64">
+    <path fill="#ffda42" d="M23 44C23 37 13 35 14 24 15 3 48 4 50 24 51 35 40 37 41 45Z"/>
+    <path d="M28 44 25 29l7 5 7-6-4 16" stroke-width="2"/>
+    <path fill="#88adff" d="M23 44l18-1-2 12-6 5-7-4Z"/>
+    <path d="M26 51l13-2M32 2v3m18 7 5-6M9 25 3 24m52 3 6 1M14 13 8 8"/>
+    <path d="M21 24q0-5 6-8" stroke="white" stroke-width="4"/>
+  </symbol>
+  <symbol id="clutch" viewBox="0 0 64 64">
+    <path fill="#fa735c" d="M7 24C-1 13 14 0 24 9ZM41 9C49-1 67 14 57 24Z"/>
+    <path d="m19 48-7 9m31-7 7 8M32 14V7m-5 0h10"/>
+    <path fill="#ffdb5c" d="M32 13C62 13 60 58 30 56 1 55 3 13 32 13Z"/>
+    <path fill="white" d="M32 19C52 18 55 49 30 50 11 50 10 20 32 19Z"/>
+    <path d="M32 23v12l-7 5"/>
+  </symbol>
+</svg>

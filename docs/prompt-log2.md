@@ -29,3 +29,40 @@ Analyze first, make proposals, ask questions if necessary, and only after that s
 
 Can we make the three game modes look like sticky notes?
 I also want them to be on the left, top to bottom same size. On the right I want a box with animated stage curtains consistent with the style of the page, below it should be the **Questions before you play?Talk to MiraTalk to Sonia** option. Once the AI persona has loaded after the user has clicked the button, I want the curtains to part and reveal her.
+
+## 2026-12-14 23:49:19 CST | model: gpt-6.3-astra
+
+Can we make the sticky notes unique like this. Also add more scribbles to the landing page and results page sides where there is empty space, but dont over populate.\
+Make the result page achievements more consistent with the theme of the website, and improve the look of the result page.\
+For the home page, I imagine the how to play have instructions for all the game modes (If needed add tabs at the top of the cards to swap between them, but you decide)\
+Instead of saying Mira or Sonia in the game mode sticky notes, say AI teammate or AI rival
+
+## 2026-12-14 23:59:34 CST | model: gpt-6.3-astra
+
+Can we make the team up sticky note have the folded corner on the bottom left instead of right, and have the right border on it have the torn look like the sticky note Describe it has?
+
+Can you launch a sample results page for me locally with the AI persona connected so I can try it out.
+
+## 2026-12-15 00:02:20 CST | model: gpt-6.3-astra
+
+Can we make the lower left corner fold on the sticky note smaller so it does not cover the drawing
+
+## 2026-12-15 00:02:58 CST | model: gpt-6.3-astra
+
+make it a bit larger
+
+## 2026-12-15 00:04:29 CST | model: gpt-6.3-astra
+
+put a line like these between the options, but make it look drawn
+
+## 2026-12-15 00:05:34 CST | model: gpt-6.3-astra
+
+Would like the lines made with blue marker similar the the scribbles on the page
+
+## 2026-12-15 00:08:45 CST | model: gpt-6.3-astra
+
+I want the lines as single slightly wobbly strokes, not pencil scribbles
+
+## 2026-12-15 00:09:39 CST | model: gpt-6.3-astra
+
+commit and push

@@ -440,7 +440,7 @@ async function retryMic() {
 }
 
 async function setMuted(muted) {
-  if (postGame.on && !muted) { call.micMuted = false; return routeMic(); } // only the picked AI player hears the mic
+  if (postGame.on) return routeMic(muted);
   await Promise.all([session, rival].filter(s => s.live).map(async s => {
     const user = s.conversation.user;
     if (muted) await user.muteAudio();
@@ -450,26 +450,33 @@ async function setMuted(muted) {
 
 function syncMicUi() {
   const off = !call.micAllowed || call.micMuted;
-  el.micToggle.textContent = !call.micAllowed ? "Retry mic" : call.micMuted ? "Unmute mic" : "Mute mic";
-  el.micToggle.setAttribute("aria-pressed", String(off));
+  for (const button of [el.micToggle, $("end-mic")]) {
+    button.textContent = !call.micAllowed ? "Retry mic" : call.micMuted ? "Unmute mic" : "Mute mic";
+    button.setAttribute("aria-pressed", String(off));
+  }
   if (live(game.round) && game.round.role === "ai") banner(off ? "Mic muted. Type your guess below." : "Say your guess out loud or type it below.");
   el.micToggle.dataset.off = String(off);
   youStatus(!session.live ? "" : !call.micAllowed ? "Mira can't hear you. Type your guesses in the box." : call.micMuted ? "Your mic is muted. Mira can't hear you." : "");
 }
 
-el.micToggle.addEventListener("click", async () => {
+async function toggleMic() {
   if (!call.micAllowed) return retryMic();
-  el.micToggle.disabled = true;
+  el.micToggle.disabled = $("end-mic").disabled = true;
   try {
-    await setMuted(!call.micMuted);
-    call.micMuted = !call.micMuted;
+    const muted = !call.micMuted;
+    await setMuted(muted);
+    call.micMuted = muted;
     syncMicUi();
   } catch {
-    youStatus("The microphone setting didn’t change on every call. Try again or end the call.");
+    const message = "The microphone setting didn’t change on every call. Try again or end the call.";
+    if (postGame.on) el.endNote.textContent = message;
+    else youStatus(message);
   } finally {
-    el.micToggle.disabled = false;
+    el.micToggle.disabled = $("end-mic").disabled = false;
   }
-});
+}
+el.micToggle.addEventListener("click", toggleMic);
+$("end-mic").addEventListener("click", toggleMic);
 
 function applyVolume() {
   el.avatarAudio.volume = prefs.volume;
@@ -1027,14 +1034,15 @@ function finishGame() {
   const marks = highlights(game);
   el.leave.hidden = !session.live;
   const complete = game.rounds.every(round => round.result);
+  const played = game.rounds.some(round => round.result);
   el.endEyebrow.textContent = `${MODES[game.mode].label} · ${complete ? "Game over" : "Game ended early"}`;
   el.endTitle.textContent = complete ? {
     you: "You win!", mira: "Mira wins this time", tie: "It’s a tie!",
     "team-win": "Team goal reached!", "team-miss": "Goal missed this time",
-  }[verdict] : "Your sketches so far";
+  }[verdict] : played ? "Your sketches so far" : "No rounds completed";
   el.endScores.replaceChildren(...scoreBlocks());
   el.highlights.replaceChildren(...marks.map((m) => Object.assign(document.createElement("li"), { textContent: m.text })));
-  el.recap.replaceChildren(...game.rounds.map(recapItem));
+  el.recap.replaceChildren(...game.rounds.flatMap((round, i) => round.result ? [recapItem(round, i)] : []));
   show(el.end);
   el.endTitle.focus({ preventScroll: true });
   announce(`Game over. ${el.endTitle.textContent}`);
@@ -1050,9 +1058,15 @@ const POST_GAME_MINUTES = 5; // credit guard: the chat ends by itself
 const postGame = { on: false, target: "host", withRival: false };
 
 /** In the post-game chat with two AI players, only the one the player picked hears the microphone. */
-async function routeMic() {
-  const hears = (s) => !call.micMuted && (!postGame.on || !postGame.withRival || (postGame.target === "rival") === (s === rival));
-  await Promise.all([session, rival].filter((s) => s.live).map((s) => (hears(s) ? s.conversation.user.unmuteAudio() : s.conversation.user.muteAudio()).catch(() => {})));
+async function routeMic(muted = call.micMuted) {
+  const hears = (s) => !muted && (!postGame.on || !postGame.withRival || (postGame.target === "rival") === (s === rival));
+  const calls = [session, rival].filter(s => s.live);
+  const results = await Promise.allSettled(calls.map(s => hears(s) ? s.conversation.user.unmuteAudio() : s.conversation.user.muteAudio()));
+  if (results.some(result => result.status === "rejected")) {
+    if (muted !== call.micMuted) throw new Error("Could not switch microphone");
+    if (postGame.on) el.endNote.textContent = "Couldn’t switch the microphone. Try again or end the conversation.";
+    return;
+  }
   $("end-host-slot").dataset.listening = String(hears(session));
   $("end-rival-slot").dataset.listening = String(hears(rival));
 }
@@ -1078,14 +1092,20 @@ function saveHistory(record) {
 }
 
 function renderAchievements(earned) {
-  $("achievements-title").textContent = game.mode === "versus" ? "You unlocked" : "Your team unlocked";
+  $("achievements-title").textContent = game.mode === "versus" ? "Your achievements" : "Team achievements";
   $("achievements").replaceChildren(...earned.map((a) => {
     const li = Object.assign(document.createElement("li"), { className: "badge" });
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("aria-hidden", "true");
+    const art = document.createElementNS(icon.namespaceURI, "use");
+    art.setAttribute("href", `/art/awards.svg#${a.id}`);
+    icon.append(art);
     li.append(
-      Object.assign(document.createElement("span"), { className: "badge-icon", textContent: a.icon, ariaHidden: "true" }),
+      icon,
       Object.assign(document.createElement("strong"), { textContent: a.name }),
-      Object.assign(document.createElement("span"), { textContent: a.round ? `${a.text} · round ${a.round}, ${a.word}` : a.text }),
+      Object.assign(document.createElement("span"), { textContent: a.text }),
     );
+    if (a.round) li.append(Object.assign(document.createElement("small"), { textContent: `Round ${a.round} · ${a.word}` }));
     return li;
   }));
   $("achievements-box").hidden = !earned.length;
@@ -1116,6 +1136,7 @@ function endCaption(name, text) {
   c.dataset.speaker = name;
   c.textContent = text.slice(-200);
   c.hidden = !prefs.captions || !text;
+  if (!c.hidden) c.scrollTop = c.scrollHeight;
 }
 
 function placeEndVideos(on) {
@@ -1147,8 +1168,8 @@ function startPostGame() {
   postGame.withRival = withRival;
   postGame.target = "host";
   document.querySelector('input[name="talk-to"][value="host"]').checked = true;
-  $("talk-host").textContent = `${hostName} · your teammate`;
-  $("talk-rival").textContent = `${RIVAL_PLAIN} · your rival`;
+  $("talk-host").textContent = hostName;
+  $("talk-rival").textContent = RIVAL_PLAIN;
   $("talk-to").hidden = !withRival;
   placeEndVideos(true);
   routeMic();
@@ -1163,7 +1184,7 @@ function startPostGame() {
   }
   clearTimeout(finishGame.t);
   finishGame.t = setTimeout(() => game.phase === "over" && endPostGame(`The chat ended after ${POST_GAME_MINUTES} minutes to free the seat. Play again any time.`), POST_GAME_MINUTES * 60_000);
-  el.endNote.textContent = `Ask anything about the game. The chat ends by itself after ${POST_GAME_MINUTES} minutes.`;
+  el.endNote.textContent = `Voice chat stays open for ${POST_GAME_MINUTES} minutes.`;
 }
 
 /** Tells each AI player what the other just said, so they can refer to it when the player turns to them. */
@@ -1364,7 +1385,7 @@ function resultText(round) {
   if (r.kind !== "solved") return r.kind === "gave_up" ? "Skipped" : "Time’s up";
   if (r.leaked) return "Word given away · 0 points";
   if (game.mode === "versus") return `You +${r.points.you} · Mira +${r.points.mira}`;
-  return `Team +${r.points.team}` + (r.solver === "rival" ? ` · ${RIVAL} +${r.points.rival}` : "");
+  return `Team +${r.points.team}` + (r.points.rival ? ` · ${RIVAL} +${r.points.rival}` : "");
 }
 
 function renderScores() {
@@ -1621,7 +1642,6 @@ for (const input of document.querySelectorAll('input[name="rival"]')) {
     const url = new URL(location.href); url.searchParams.delete("host"); location.href = url.href;
   });
 }
-$("team-blurb").textContent = `Draw with ${hostName} for ${RIVAL} to guess, then guess ${RIVAL}'s drawings together.`;
 const rivalState = { speaking: false, lookedAt: -1, lastNudge: 0, wanted: false };
 const rival = createSession({
   persona: RIVAL_ID, rename: false, video: $("rival-video"), audio: $("rival-audio"),

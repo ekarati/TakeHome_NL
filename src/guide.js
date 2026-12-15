@@ -17,10 +17,18 @@ function pagesFor(mode, host, rival, rounds) {
     cue: `${host} draws`, word: "fish", result: "You got it!  Fish",
   };
   const guides = {
-    intro: [draw, guess, {
+    intro: [{
+      title: "Pick your game",
+      copy: "Race an AI rival in Versus, share a sketch in Team up, or draw from clues in Describe it. Pick a tab above to see how each game works.",
+      cue: "One canvas, three games", word: "cat", result: "Did you guess “cat”?", color: ink,
+    }, {
+      title: "Draw or guess",
+      copy: "When you draw, keep the word secret. Use shapes, no letters or numbers. When you guess, say it out loud or type below the canvas. Keep trying until time runs out.",
+      cue: "Your word · rocket", word: "rocket", result: `${host} guesses “rocket”`, color: ink,
+    }, {
       title: "Ready to play?",
-      copy: "Pick a mode, then press Start and allow your microphone. Your AI host speaks English and your camera stays off. Each round lasts up to two minutes.",
-      cue: "Try a warm-up doodle", word: "cat", result: "The clock waits for the intro", color: ink,
+      copy: "Choose two or four rounds, press Start and allow your microphone. Your AI host speaks English and your camera stays off. Each round lasts up to two minutes.",
+      cue: "Try a warm-up doodle", word: "fish", result: "The clock waits for the intro", color: ink,
     }],
     versus: [draw, guess, {
       title: "Race for points",
@@ -33,8 +41,12 @@ function pagesFor(mode, host, rival, rounds) {
       cue: `You + ${host} · house`, word: "house", result: "Two pens, one drawing", shared: true,
     }, {
       title: `Help ${rival} guess`,
-      copy: `${rival} is the rival guesser. When she gets it right, both sides score. Your team wins by getting her to guess ${target}. Don’t say the word!`,
+      copy: `${rival}, your AI rival, guesses as you draw. Keep the word secret. If she gets it right, both sides earn points and it counts toward your team’s goal.`,
       cue: "Your team draws", word: "boat", result: `${rival} guesses “boat”`, shared: true,
+    }, {
+      title: "Guess together",
+      copy: `Now ${rival} draws. You and ${host} can both guess. Say your ideas out loud or type them below the canvas. Solve ${target} across both kinds of turns to win.`,
+      cue: `${rival} draws`, word: "fish", result: "Your team guessed “fish”",
     }],
     describe: [{
       title: "Listen, draw, guess",
@@ -51,6 +63,7 @@ function pagesFor(mode, host, rival, rounds) {
 
 export function setupGuide({ host, rival, prefs, reducedMotion }) {
   const dialog = $("guide");
+  const tabs = [...dialog.querySelectorAll('[role="tab"]')];
   const canvas = createCanvas({ canvas: $("demo-canvas"), pen: $("demo-pen") });
   const key = "dms-walkthrough";
   let pages, index, run = 0;
@@ -83,12 +96,31 @@ export function setupGuide({ host, rival, prefs, reducedMotion }) {
     example(page);
   }
 
-  function open(mode) {
+  function selectGuide(mode) {
+    for (const tab of tabs) {
+      const selected = tab.id === "tab-" + mode;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    }
+    $("guide-panel").setAttribute("aria-labelledby", "tab-" + mode);
     pages = pagesFor(mode, host, rival, prefs.rounds);
-    $("guide-name").textContent = { intro: "Draw Me Something", versus: "Versus", team: "Team up", describe: "Describe it" }[mode];
+    showPage(0);
+  }
+  tabs.forEach((tab, i) => {
+    tab.onclick = () => selectGuide(tab.id.slice(4));
+    tab.onkeydown = event => {
+      const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[event.key];
+      if (next == null) return;
+      event.preventDefault();
+      const target = tabs[(next + tabs.length) % tabs.length];
+      target.focus();
+      target.click();
+    };
+  });
+  function open(mode) {
     $("tour-skip").textContent = mode === "intro" ? "Skip" : "Close";
     dialog.showModal();
-    showPage(0);
+    selectGuide(mode);
   }
   $("how").onclick = () => open("intro");
   for (const button of document.querySelectorAll("[data-guide]")) {

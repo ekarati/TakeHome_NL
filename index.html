@@ -25,9 +25,10 @@
             <label>
               <input type="radio" name="mode" value="versus" checked />
               <span class="mode-card">
+                <span class="note-sheet" aria-hidden="true"></span>
                 <img src="/art/versus.svg" alt="" />
                 <strong>Versus</strong>
-                <span>Take turns drawing and guessing with Mira. Highest score wins.</span>
+                <span>Take turns drawing and guessing with an AI rival. Highest score wins.</span>
               </span>
             </label>
             <button type="button" class="help" data-guide="versus" aria-label="How to play Versus"><span class="question">?</span></button>
@@ -35,10 +36,11 @@
           <div class="mode">
             <label>
               <input type="radio" name="mode" value="team" />
-              <span class="mode-card" data-keep-name>
+              <span class="mode-card">
+                <span class="note-sheet" aria-hidden="true"></span>
                 <img src="/art/team.svg" alt="" />
                 <strong>Team up</strong>
-                <span id="team-blurb"></span>
+                <span>Draw with your AI teammate, then guess your AI rival’s drawings together.</span>
               </span>
             </label>
             <button type="button" class="help" data-guide="team" aria-label="How to play Team up"><span class="question">?</span></button>
@@ -47,9 +49,10 @@
             <label>
               <input type="radio" name="mode" value="describe" />
               <span class="mode-card">
+                <span class="note-sheet" aria-hidden="true"></span>
                 <img src="/art/describe.svg" alt="" />
                 <strong>Describe it</strong>
-                <span>One gives clues. The other draws and guesses. Then swap roles.</span>
+                <span>Your AI teammate gives clues. Draw and guess, then swap roles.</span>
               </span>
             </label>
             <button type="button" class="help" data-guide="describe" aria-label="How to play Describe it"><span class="question">?</span></button>
@@ -101,8 +104,17 @@
 
     <dialog id="guide" aria-labelledby="guide-title" data-keep-name>
       <div class="guide-page">
-        <header><span id="guide-name" tabindex="-1" autofocus></span><button id="tour-skip" type="button" class="text-link">Skip</button></header>
-        <div class="guide-content">
+        <header>
+          <span id="guide-name" tabindex="-1" autofocus>How to play</span>
+          <div class="guide-tabs" role="tablist" aria-label="Instructions">
+            <button type="button" role="tab" aria-controls="guide-panel" id="tab-intro">Basics</button>
+            <button type="button" role="tab" aria-controls="guide-panel" id="tab-versus">Versus</button>
+            <button type="button" role="tab" aria-controls="guide-panel" id="tab-team">Team up</button>
+            <button type="button" role="tab" aria-controls="guide-panel" id="tab-describe">Describe it</button>
+          </div>
+          <button id="tour-skip" type="button" class="text-link">Skip</button>
+        </header>
+        <div class="guide-content" id="guide-panel" role="tabpanel" tabindex="0">
           <div class="demo">
             <span id="demo-cue"></span>
             <div class="demo-paper">
@@ -247,36 +259,48 @@
     <!-- End of game -->
     <main id="end" class="screen end" hidden aria-labelledby="end-title">
       <div class="end-card">
-        <p class="eyebrow" id="end-eyebrow">Game over</p>
-        <h1 id="end-title" tabindex="-1">–</h1>
-        <div class="end-scores" id="end-scores"></div>
+        <div class="end-overview">
+          <section class="end-summary" aria-labelledby="end-title">
+            <p class="eyebrow" id="end-eyebrow">Game over</p>
+            <h1 id="end-title" tabindex="-1">–</h1>
+            <div class="end-scores" id="end-scores"></div>
+            <div class="end-actions">
+              <button id="again" class="btn btn-primary btn-big arrow" type="button">Play again</button>
+              <button id="switch-mode" class="btn btn-ghost" type="button">Change mode</button>
+              <button id="leave" class="btn btn-ghost" type="button">End call</button>
+            </div>
+            <p class="muted" id="end-note"></p>
+          </section>
+          <section class="end-chat paper" id="end-chat" hidden aria-labelledby="end-chat-title">
+            <div class="end-cams">
+              <figure class="end-cam" id="end-host-slot"><figcaption>Mira</figcaption></figure>
+              <figure class="end-cam" id="end-rival-slot" data-keep-name hidden><figcaption id="end-rival-name"></figcaption></figure>
+            </div>
+            <div class="end-conversation">
+              <h2 id="end-chat-title">Talk it over</h2>
+              <fieldset class="talk-to" id="talk-to" data-keep-name hidden>
+                <legend>Talk to</legend>
+                <label><input type="radio" name="talk-to" value="host" checked /> <span id="talk-host"></span></label>
+                <label><input type="radio" name="talk-to" value="rival" /> <span id="talk-rival"></span></label>
+              </fieldset>
+              <p class="end-prompts">Ask out loud, “Which sketch was hardest to guess?”</p>
+              <p class="caption end-caption" id="end-caption" aria-live="polite" hidden></p>
+              <div class="chat-controls">
+                <button id="end-mic" class="text-link" type="button" aria-pressed="false">Mute mic</button>
+                <button id="end-chat-stop" class="text-link" type="button">End conversation</button>
+              </div>
+            </div>
+          </section>
+        </div>
         <section class="achievements" id="achievements-box" hidden aria-labelledby="achievements-title">
           <h2 id="achievements-title">Achievements unlocked</h2>
           <ul id="achievements"></ul>
         </section>
-        <section class="end-chat" id="end-chat" hidden aria-labelledby="end-chat-title">
-          <h2 id="end-chat-title">Talk it over</h2>
-          <div class="end-cams">
-            <figure class="end-cam" id="end-host-slot"><figcaption>Mira</figcaption></figure>
-            <figure class="end-cam" id="end-rival-slot" data-keep-name hidden><figcaption id="end-rival-name"></figcaption></figure>
-          </div>
-          <fieldset class="talk-to" id="talk-to" data-keep-name hidden>
-            <legend>Talk to</legend>
-            <label><input type="radio" name="talk-to" value="host" checked /> <span id="talk-host"></span></label>
-            <label><input type="radio" name="talk-to" value="rival" /> <span id="talk-rival"></span></label>
-          </fieldset>
-          <p class="caption end-caption" id="end-caption" aria-live="polite" hidden></p>
-          <p class="muted end-prompts">Try: “Which of my drawings was hardest to guess?” · “What could I have drawn differently?” · “Did we do better than last time?” · “Give our team a name!”</p>
-          <button id="end-chat-stop" class="btn" type="button">End conversation</button>
+        <section class="gallery" aria-labelledby="gallery-title">
+          <h2 id="gallery-title">Round sketches</h2>
+          <ul class="highlights" id="highlights"></ul>
+          <ol class="recap" id="recap"></ol>
         </section>
-        <ul class="highlights" id="highlights"></ul>
-        <ol class="recap" id="recap"></ol>
-        <div class="end-actions">
-          <button id="again" class="btn btn-primary btn-big" type="button">Play again</button>
-          <button id="switch-mode" class="btn btn-ghost" type="button">Change mode</button>
-          <button id="leave" class="btn btn-ghost" type="button">End call</button>
-        </div>
-        <p class="muted" id="end-note"></p>
       </div>
     </main>
 
