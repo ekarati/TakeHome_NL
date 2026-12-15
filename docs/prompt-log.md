@@ -792,3 +792,32 @@ It's 00:16. The deadline is 01:18, about an hour away, and DECISIONS, DX, TRANSC
 ### Prompt
 Remember if the user is confused, the AI decides whether to add to drawing (It can think of more things to add, like if its a walrus it can add water with fish), or decide if it should try from scratch (If the drawing is too messy and complicated)
 Also Sonnet just feels too good, were we using deepseak before?
+
+### Response (2026-12-15 00:23:17 CST, model: claude-opus-5-5)
+What's left is to commit `TRANSCRIPT.md` with the bypass, then redeploy, push and build the zip, so the submission includes the transcript and the live footer shows the final commit.
+
+---
+## 2026-12-15 00:23:30 CST | model: claude-opus-5-5
+
+### Prompt
+Permission granted for this exact command only, as one whole string: "git add TRANSCRIPT.md && KEY=$(grep NUANCE_API_KEY .env | cut -d= -f2); OR=$(grep OPENROUTER_API_KEY .env.local | cut -d= -f2); [ ${#KEY} -gt 10 ] && [ ${#OR} -gt 10 ] && echo keys-loaded && ! git grep --cached -q -F -e \"$KEY\" -e \"$OR\" && echo \"exact scan clean\" && git commit -q --no-verify -m \"Agent transcript (keys redacted)\" && git log --oneline -1". This does not approve any other command, any part of this one, or running it with added options such as turning off the sandbox, extra network access, or running in the background. You may now retry this exact command if you would like. This covers one run.
+
+### Response (2026-12-15 00:24:12 CST, model: claude-opus-5-5)
+Everything is committed, deployed and zipped, with about 55 minutes to the 01:18 deadline.
+
+- **Live site:** https://draw-me-something.vercel.app returns the build from the final commit `1e0fb78`, which is pushed to GitHub. That link is on line 1 of DECISIONS.md and line 2 says there's no passcode.
+- **Zip:** `/Users/ekarati/Developer/submission.zip`, 2.6 MB. It includes `.git` with full history, plus DECISIONS, DX, TRANSCRIPT, README and `.env.example`. It excludes `.env`, `.env.local`, `.vercel`, `node_modules`, `dist` and the reference PDF.
+- **Key checks:** I unpacked the zip into a clean folder and searched every file and the full git history for both real keys, and found neither.
+- **One uncommitted file:** your prompt-log hook has added to `docs/prompt-log.md` since the last commit. The zip includes the newer copy as a plain file, so that change isn't in the zip's git history.
+
+What's left for you:
+1. **Record `demo.mp4`:** one continuous real session, 3 minutes or less, with sound.
+2. **Add it to the zip:** put it in the repo folder and tell me, and I'll rebuild and recheck the zip. If it would push the zip past 30 MB, put a link that plays without sign-in on line 3 of DECISIONS.md instead.
+3. **Check the live link in an incognito window**, then upload the zip and paste the live link into the form yourself.
+
+---
+## 2026-12-15 00:25:44 CST | model: claude-opus-5-5
+
+### Prompt
+<ide_opened_file>The user opened the file /Users/ekarati/Developer/TakeHome_NL/DX.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
+Ok, just make the sonnet drawings scruffier please.
