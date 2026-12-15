@@ -28,7 +28,7 @@ export async function handleToken(request, env = process.env) {
 
   // Best effort only: serverless instances don't share memory (see DECISIONS.md).
   const ip = clientIp(request);
-  if (rateLimited(`ip:${ip}`, 12, 10 * 60_000) || rateLimited(`v:${visitorId}`, 8, 10 * 60_000)) {
+  if (rateLimited(`ip:${ip}`, 30, 10 * 60_000) || rateLimited(`v:${visitorId}`, 8, 10 * 60_000)) {
     return json(429, { code: "too_many_starts", retryAfterSeconds: 60 });
   }
 
