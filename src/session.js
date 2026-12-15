@@ -114,7 +114,7 @@ export function explainEnd(event) {
   }
 }
 
-export function createSession({ video, audio, onChange, onInterfaceEvent, onToolCall, persona = hostId, rename = true }) {
+export function createSession({ video, audio, onChange, onInterfaceEvent, onToolCall, persona = () => hostId, rename = true }) {
   const name = rename ? N : (t) => t;
   let conversation = null;
   let unsubs = [];
@@ -135,7 +135,7 @@ export function createSession({ video, audio, onChange, onInterfaceEvent, onTool
       await this.stop();
       const gen = ++generation;
       const c = createNuanceConversation({
-        token: () => fetchToken(persona),
+        token: () => fetchToken(typeof persona === "function" ? persona() : persona), // read at start: the host can change in the lobby
         mediaDevices: { cameraEnabled: false },
         maxSessionSeconds: 15 * 60,
       });

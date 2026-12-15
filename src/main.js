@@ -9,7 +9,7 @@ import { setupGuide } from "./guide.js";
 import { createCanvas } from "./canvas.js";
 import { createSession, explain, explainEnd, micProblem } from "./session.js";
 import { judgeGuess, mentionsWord, isGuess, extractGuess } from "./judge.js";
-import { hostId, hostName } from "./host.js";
+import { hostId, hostName, setHost } from "./host.js";
 import { PLAYER_WORDS, FALLBACK_WORDS, LIVE_WORDS, pick, aliasesFor } from "./words.js";
 import { normalizeSketch } from "./sketch-schema.js";
 import { createGame, roundId, finalizeRound, winner, highlights, achievements, MODES, ROUND_SECONDS, teamGoal, FULL_ROUNDS, QUICK_ROUNDS } from "./game/rules.js";
@@ -1592,9 +1592,7 @@ for (const input of document.querySelectorAll('input[name="host"]')) {
   input.checked = input.value === hostId;
   input.addEventListener("change", () => {
     if (!input.checked || input.value === hostId) return;
-    try { localStorage.setItem("dms-prefs", JSON.stringify({ ...JSON.parse(localStorage.getItem("dms-prefs") ?? "{}"), host: input.value })); } catch { /* private mode */ }
-    const url = new URL(location.href); url.searchParams.delete("host");
-    location.href = url.href; // the page is relabelled for the new host on load
+    switchHost(input.value);
   });
 }
 for (const input of document.querySelectorAll('input[name="rounds"]')) {
@@ -1626,10 +1624,33 @@ for (const input of document.querySelectorAll('input[name="mode"]')) {
 // a second live session that only guesses. It sees the canvas only through its
 // own inspect_canvas result, and the app judges its guesses like anyone else's.
 
-const RIVAL_ID = hostId === "mira" ? "sonia" : "mira";
-const RIVAL_PLAIN = RIVAL_ID === "mira" ? "Mira" : "Sonia";
+let RIVAL_ID = hostId === "mira" ? "sonia" : "mira";
+let RIVAL_PLAIN = RIVAL_ID === "mira" ? "Mira" : "Sonia";
 // The page relabels "Mira" to the host's name; a zero-width joiner keeps the rival's name intact.
-const RIVAL = RIVAL_ID === "mira" ? "Mi‍ra" : "Sonia";
+let RIVAL = RIVAL_ID === "mira" ? "Mi‍ra" : "Sonia";
+/** Labels that name the host or the rival, set from code (the static page text is swapped by setHost). */
+function applyNames() {
+  RIVAL_ID = hostId === "mira" ? "sonia" : "mira";
+  RIVAL_PLAIN = RIVAL_ID === "mira" ? "Mira" : "Sonia";
+  RIVAL = RIVAL_ID === "mira" ? "Mi\u200Dra" : "Sonia";
+  $("rival-name").textContent = RIVAL_PLAIN;
+  el.caption.dataset.speaker = hostName;
+  $("rival-caption").dataset.speaker = RIVAL_PLAIN;
+  $("meet-other").textContent = `Talk to ${RIVAL}`;
+  for (const input of document.querySelectorAll('input[name="host"]')) input.checked = input.value === hostId;
+  for (const input of document.querySelectorAll('input[name="rival"]')) input.checked = input.value === RIVAL_ID;
+}
+
+/** Switch host (and so rival) in the lobby without reloading the page. */
+function switchHost(id) {
+  if (session.active || rival.active || lobbyWith || game.phase !== "lobby") return applyNames(); // only between games
+  if (!setHost(id)) return;
+  prefs.save();
+  const url = new URL(location.href);
+  if (url.searchParams.has("host")) { url.searchParams.delete("host"); history.replaceState(null, "", url.href); }
+  applyNames();
+  syncModeWording();
+}
 $("rival-name").textContent = RIVAL_PLAIN;
 el.caption.dataset.speaker = hostName;
 $("rival-caption").dataset.speaker = RIVAL_PLAIN;
@@ -1639,14 +1660,12 @@ for (const input of document.querySelectorAll('input[name="rival"]')) {
   input.checked = input.value === RIVAL_ID;
   input.addEventListener("change", () => {
     if (!input.checked || input.value === RIVAL_ID) return;
-    const host = input.value === "mira" ? "sonia" : "mira";
-    try { localStorage.setItem("dms-prefs", JSON.stringify({ ...JSON.parse(localStorage.getItem("dms-prefs") ?? "{}"), host })); } catch { /* private mode */ }
-    const url = new URL(location.href); url.searchParams.delete("host"); location.href = url.href;
+    switchHost(input.value === "mira" ? "sonia" : "mira");
   });
 }
 const rivalState = { speaking: false, lookedAt: -1, lastNudge: 0, wanted: false };
 const rival = createSession({
-  persona: RIVAL_ID, rename: false, video: $("rival-video"), audio: $("rival-audio"),
+  persona: () => RIVAL_ID, rename: false, video: $("rival-video"), audio: $("rival-audio"),
   onChange: (event) => {
     if (event.type === "state-changed" && lobbyWith === "other") {
       lobbyStatus(event.state === "queued" ? "Waiting for a seat…" : null);
@@ -1957,7 +1976,7 @@ applyVolume();
 syncToggles();
 syncModeRadios();
 updateToolbar();
-setupGuide({ host: hostName, rival: RIVAL_PLAIN, prefs, reducedMotion });
+setupGuide({ host: () => hostName, rival: () => RIVAL_PLAIN, prefs, reducedMotion });
 
 // Test hook (dev server only): lets browser tests read the round and drive the referee.
 if (import.meta.env?.DEV) window.__dms = { get game() { return game; }, get call() { return call; }, board };

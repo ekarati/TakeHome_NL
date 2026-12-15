@@ -1054,3 +1054,31 @@ Also check the one real mistake section, ensure its explained so its easier to u
 
 Personally if I had more time I would benchmark different LLM models for drawing to compare performance against cost, and I would want to do a proper user stufy with 10 people playing all modes.
 </pasted_content id="009f">
+
+### Response (2026-12-15 01:19:07 CST, model: claude-opus-5-5)
+The documentation changes are done and the zip is rebuilt; upload it before 1:48:06 AM. I didn't fix the reload bug: it needs reworking how the whole page binds to its host, which I couldn't do and test safely in the time left. I logged it as a known bug instead.
+
+**Upload this:** `/Users/ekarati/Developer/submission.zip` (10 MB)
+- **Commit:** `238690f`, pushed to GitHub. The live site shows the same hash in its footer.
+- **Code:** compared with your first upload (`0825124`), only `DECISIONS.md` and `docs/prompt-log.md` changed. I redeployed the same code only so the footer shows the final commit's hash.
+- **Contents:**
+  - everything the brief asks for, `.git` included;
+  - both prompt logs (`docs/prompt-log.md` and `docs/prompt-log2.md`).
+- **Left out:** `.env` files, `.vercel`, `node_modules` and your original `demo_vid.mp4`.
+- **Keys:** I unpacked it and searched every file and the full git history for both keys and found neither.
+
+**What changed in DECISIONS.md:**
+- **GitHub link:** added under the heading, noted as private, since the full history is also in the zip.
+- **The mistake section:** rewritten in three parts: what went wrong, why the result itself gave it away (a real leak flags one or two files, not every file), and the guard added since. The Team up easy-words bug sits underneath as a second example.
+- **One more week:** your two plans lead the list:
+  - a proper benchmark of drawing models for recognisability against cost and latency, replacing my quick by-eye comparison;
+  - a user study with 10 people playing all three modes.
+- **The reload bug:** listed as a play-tester's finding, with the cause.
+- **Decisions and architecture:** I checked the claims against the code: 7 tools, camera off, the `stay_quiet` runtime tool, `end_user_id`, and the two-session rival. I also added that in Describe it, the drawing model draws each step you describe.
+- **Time spent:** now says that about 15 minutes of documentation-only work happened after the six-hour window and that the code didn't change, so the submission doesn't misstate your time.
+
+---
+## 2026-12-15 01:20:13 CST | model: claude-opus-5-5
+
+### Prompt
+Can you still fix the bug without impacting code? It is within the timeframe as I believe uploads till 1:48:06 AM count. Go ahead, i'm calling it. We already have one safe upload in case something breaks

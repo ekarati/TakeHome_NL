@@ -32,6 +32,7 @@ Draw Me Something: a drawing-and-guessing game with an AI host on Nuance Live. T
 - **Guarding against real people:** one tab at a time, microphone denial explained honestly, idle hang-up.
 - **Team up became a real three-way game:** odd rounds you and your teammate take turns on one canvas; even rounds the rival draws and you two guess together.
 - **The results screen became a conversation:** both AI players get a factual game summary, plus achievements computed from the game.
+- **Switching host or rival is instant:** a play-tester noticed the page reloaded when you switched between Mira and Sonia. Now the names swap in place, and each call reads its persona only when it starts.
 - **Every fix came from playing:** I shared the live link with a few friends during the build (I wish I'd had more testers). They liked the game modes and the UI, and found talking to the AI personas fun. Between their feedback and my own testing they turned up real bugs: the rival going silent, the teammate drawing a separate picture, chatter recorded as guesses, and drawings that were too rough. Each was reproduced in headless Chrome with real sessions before being fixed.
 
 ## What I deliberately did not do
@@ -44,7 +45,6 @@ No accounts, server-side storage, camera, or stored audio or transcripts. Histor
 - A shared rate limit (KV).
 - Mobile touch tuning.
 - Human-vs-human rooms with an AI host.
-- Switching host or rival without a page reload. A play-tester noticed that the page reloads when you switch; it works, but it is jarring. Names are relabelled once at load and each call is tied to its persona, so a smooth switch needs that rebinding reworked.
 
 ## One real mistake, and the check that caught it
 **The mistake (my agent's):** before every commit we scan the staged files for our two real API keys, to be sure neither is ever committed. Once, the agent ran this scan as part of one long chained command. An earlier step in the chain failed, so the step that loads the two keys never ran. The scan then searched for empty text, and empty text matches every file, so the scan reported every file in the repo.
@@ -54,4 +54,4 @@ No accounts, server-side storage, camera, or stored audio or transcripts. Histor
 **A second, product one:** Team up rounds never fetched their AI sketch in advance. They quietly fell back to the bundled sketches, which also swapped in the bundled easy words ("cat", "star"). A play-tester noticed the words were too easy, and the agent traced the cause while tuning timeouts. The fix: fetch those sketches ahead too, and give shared-drawing rounds no planned sketch at all.
 
 ## Time spent and AI use
-About 5 h 50 min inside the six-hour window (start 19:18), plus the permitted preparation (docs study, hosting check) before it. After the window closed I spent about 15 minutes only on this file (the repository link, the mistake section, the one-more-week list and the known reload bug); the code is unchanged from the commit I first uploaded (`0825124`), and I redeployed the same code only so the footer shows the final commit's hash. I built it with Claude Code: Opus 5.5 for planning and complex tasks, Sonnet 5.5 for carrying out plans, and Astra 6.3 for the UI. The session is in `TRANSCRIPT.md`.
+About 5 h 50 min inside the six-hour window (start 19:18), plus the permitted preparation (docs study, hosting check) before it. After the window closed, during the upload period, I spent about 20 minutes on this file (the repository link, the mistake section, the one-more-week list) and on one small fix a play-tester found: switching host or rival no longer reloads the page (`src/host.js`, `src/main.js`, `src/session.js`, `src/guide.js`). My first upload, at 01:09 inside the window, has the code without that fix.

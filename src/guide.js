@@ -103,7 +103,7 @@ export function setupGuide({ host, rival, prefs, reducedMotion }) {
       tab.tabIndex = selected ? 0 : -1;
     }
     $("guide-panel").setAttribute("aria-labelledby", "tab-" + mode);
-    pages = pagesFor(mode, host, rival, prefs.rounds);
+    pages = pagesFor(mode, typeof host === "function" ? host() : host, typeof rival === "function" ? rival() : rival, prefs.rounds);
     showPage(0);
   }
   tabs.forEach((tab, i) => {
