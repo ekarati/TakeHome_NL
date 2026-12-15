@@ -146,3 +146,127 @@ Keep in mind the time we have left.
 
 ### Prompt
 Please refer to the ui_guidlines claude skills I have added while building UI
+
+### Response (2026-12-14 19:56:01 CST, model: claude-opus-5-5)
+The first playable version is built, deployed and committed. It's 19:56, so about 5h20m remain. Before I continue, I need you to run a live test with your microphone, which I can't do from here.
+
+**Where it is**
+- **Live link:** https://draw-me-something.vercel.app (public; a real session token was minted from production).
+- **Local:** `npm install && npm run dev` serves http://localhost:5173. My dev server is already running there.
+
+**Verified so far**
+- The production build succeeds.
+- The token and sketch routes work, both locally and in production.
+- A cross-origin token request is refused, and a malformed word gets a 400.
+- The prompt and tools passed Nuance's review with no warnings.
+- Your key is in Vercel's secrets and git contains no keys.
+
+**Not tested yet:** everything in the browser with a real persona.
+
+**What it does:**
+- **Persona drawing:** the agent's bake-off picked Claude Haiku 5.5 through OpenRouter. Sketches take about 2s and cost about $0.0002 each. The sketch for each of Mira's rounds is fetched one round ahead, with 16 bundled sketches as a fallback. I looked at the contact sheet and they read well.
+- **Persona watching:** fixed 8-second beat, skipped when the canvas hasn't changed or someone is talking, plus an "Ask Mira to look" button.
+- **Game:** 4 alternating rounds of 60 seconds, letter hints, time-based scoring.
+- **Judging:** voice and typed guesses, judged by the app. If you say your own word out loud, Mira's guess doesn't score that round.
+- **UI:** the intro follows your UI guidelines skill. It has a live sample of Mira's marker drawing and a four-round match card that carries through the game and the end screen.
+
+**Please test in Chrome at http://localhost:5173 (about 4 minutes):**
+1. Read the intro and press Start, allowing the microphone.
+2. While Mira connects, doodle on the canvas.
+3. **Round 1:** draw your word. Check that Mira looks about every 8s, reacts, and that her guesses show up in the right panel with verdicts.
+4. **Round 2:** watch Mira draw with the moving pen, then guess out loud and also type one guess.
+5. Talk over her once.
+
+**Then tell me:**
+- How long it took from pressing Start to her first words.
+- Whether she actually called the tools: does she look and guess in round 1, and does she draw in round 2?
+- Whether anything on screen looked wrong.
+
+If something breaks, a screenshot or the exact wording on screen helps most.
+
+---
+## 2026-12-14 20:05:54 CST | model: claude-opus-5-5
+
+### Prompt
+When I hover over the canvas with my mouse while the persona is drawing, these lines appear in the attached image.
+The persona ends up explaining what they are drawing too closely which ends up making the game too easy. Also the AI draws a bit too perfectly, like they are skribbles but the shapes are too perfect
+
+### Response (2026-12-14 20:06:37 CST, model: claude-sonnet-5-5)
+I fixed all three, and the changes are live on your dev server at localhost:5173. Reload the page to get them. I haven't redeployed to production yet.
+
+- **The scribble:** this was my bug. While Mira was drawing, the canvas treated your mouse hover as pen input and added your cursor path to her stroke. It now only reacts to your own strokes.
+- **Too much explaining:** Mira now only makes short playful remarks like "ooh, tricky one". She no longer names the object, its parts or its shapes. I also stopped sending her the part names ("wheels", "roof") in the drawing tool's result, since she could read those out. The new prompt passed Nuance's review.
+- **Too perfect:**
+  - Each stroke now drifts and wobbles on its own.
+  - The pen speed varies from stroke to stroke.
+  - Each whole drawing is slightly tilted, scaled and shifted, like a real hand.
+  - I haven't looked at the result in a browser, so check how it reads. If it's still too neat, I can raise the wobble. If it's too messy, I can lower it.
+
+I'll redeploy once you've tried the live test.
+
+---
+## 2026-12-14 20:11:15 CST | model: claude-sonnet-5-5
+
+### Prompt
+The drawing speed of the AI is too fast.
+The drawings are still too perfect, and they look the same for each word each time.
+I would like for it to only show she guessed the word, after she says it outloud. Now it completes before she completes speaking.
+Honestly I didnt get much rapport with the persona.
+
+### Response (2026-12-14 20:12:19 CST, model: claude-sonnet-5-5)
+All four changes are in and live on your dev server. Reload localhost:5173 to get them. I haven't redeployed to production yet, and I haven't watched any of this in a browser, so it needs your eyes.
+
+- **Speed:** the pen moves at less than half its old speed and lifts for about half a second between strokes. A full drawing now takes roughly 35 to 40 seconds of the 60.
+- **Too perfect and the same every time:**
+  - Three requests for "cat" came back as three different drawings, each with a different extra detail (party hat, bow tie, none).
+  - The sketch prompt now asks for wonky, lopsided, non-geometric lines and picks a random style hint each time (sloppy, kid-like, unusual angle).
+  - On your screen, each stroke now drifts, loops don't close exactly, and each drawing is slightly tilted and shifted.
+  - The 16 bundled sketches are only a fallback and don't vary as much. If you keep seeing the same drawing, tell me, because that would mean the live sketch is failing and I need to find out why.
+- **Reveal timing:** when Mira guesses right, the "Correct" entry, the score and the end of the round now wait until she has finished talking. The minimum wait is about 1.6s and the cap is 7s.
+- **Rapport:** Mira is now a playful, slightly cheeky competitor. She laughs at funny drawings, groans at near misses, teases gently, jokes about her own wobbly drawing and remembers earlier rounds. She may add a few words of encouragement between looks. I also shortened her look interval from 8s to 7s. The new prompt passed Nuance's review.
+
+Rapport is mostly about how she sounds, and I can't hear her. After you test it, tell me which moments felt flat. Examples would be the greeting, silence while you draw, or her reaction to a wrong guess. Specific moments let me tune it without spending more prompt reviews.
+
+---
+## 2026-12-14 20:17:22 CST | model: claude-sonnet-5-5
+
+### Prompt
+<ide_opened_file>The user opened the file /Users/ekarati/Developer/TakeHome_NL/reference/GAME_IMPROVEMENT_IDEAS.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
+Read @reference/GAME_IMPROVEMENT_IDEAS.md 
+
+Its some research and my ideas, as the current state of the game is boring. I would like to implement all the ideas mentioned there, and the game architecture is given for reference. The onboarding, presentation and accessibility is also really important as mentioned in the docs. Dont start implementing yet, create a phase wise plan which I will be offloading to sonnet to complete.
+
+### Response (2026-12-14 20:19:34 CST, model: claude-opus-5-5)
+I wrote the plan to [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md). Nothing is implemented yet.
+
+**Written for:** a Sonnet session picking up this repo cold. It opens with rules for that session and a summary of what the code does today, so it doesn't redo work.
+
+| Phase | When (CST) | What |
+|---|---|---|
+| 0 | 20:20–20:35 | Commit the pending fixes, add `npm run deploy`, first tests, redeploy |
+| 1 | 20:35–21:25 | Split the game logic out of `main.js` into a single source of truth for state and scores, one function that ends a round, and checked tool handling. Teach the referee your negation, "cat or dog" and substring cases |
+| 2 | 21:25–21:45 | Rewrite Mira's prompt and tools **once** for every feature, and check it passes Nuance's review |
+| 3 | 21:45–22:10 | Mira looks when the drawing changes, after a pause, after an erase, or when you ask, instead of on a fixed timer |
+| 4 | 22:10–22:50 | Adaptive drawing: after a wrong guess like "horse", OpenRouter adds 1–3 strokes that tell the object apart. Planned parts are the fallback |
+| 5 | 22:50–23:10 | Team-up mode alongside Versus, sharing the same rounds, tools and canvas |
+| 6–7 | 23:10–23:35 | Onboarding, captions, real status, Hint / Give up / Hold buttons, eraser and redo, saved settings, accessibility, final gallery with highlights |
+| 8 | 23:35–23:45 | Reliability pass over every failure scenario in your doc |
+| 9 | **23:45 hard start** | Freeze, clean-checkout test, README, DECISIONS, DX, TRANSCRIPT, demo, zip and key scan |
+
+Decisions I made that you may want to override:
+
+- **One prompt change only, in Phase 2.** Every new version of Mira's prompt and tools uses up Nuance's daily review quota, and refusals can pause the key. So everything mode- or round-specific is sent to her live instead.
+- **Rounds drop to 50 seconds.** Four rounds plus connecting time then stay under the 5-minute cold-run limit in both modes. Your doc suggested two rounds as the safe option; I kept four.
+- **Cut order if time runs short:** pointing, then sound effects, then highlights, then extra adaptive strokes after the planned drawing runs out, then Team-up mode. The safety work and the delivery phase are never cut.
+- **Mistakes to cite in DECISIONS.md:** only three that actually happened today:
+  - the hover bug you caught;
+  - `vercel link` breaking the `.env.example` exception in `.gitignore`;
+  - the prompt-log hook marking every build as locally modified.
+
+This plan is about 3h25m of build work before the 23:45 freeze, which is tight. My advice is to have Sonnet commit and deploy at the end of every phase. Then whatever exists at 23:45 is shippable.
+
+---
+## 2026-12-14 20:21:40 CST | model: claude-opus-5-5
+
+### Prompt
+ok now execute everything

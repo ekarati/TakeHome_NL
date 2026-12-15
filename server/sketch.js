@@ -6,6 +6,13 @@ import { normalizeSketch } from "../src/sketch-schema.js";
 
 // Chosen by a benchmark of 5 fast models (see DECISIONS.md): ~2 s, valid JSON 17/17.
 const DEFAULT_MODEL = "anthropic/claude-haiku-5.5";
+const STYLES = [
+  "in a quick, sloppy way",
+  "from a slightly unusual angle, a bit lopsided",
+  "like a kid would, wonky and cheerful",
+  "with a funny extra detail that still lets people guess it",
+  "big and bold, in as few strokes as possible",
+];
 const WORD = /^[a-z][a-z -]{1,23}$/;
 
 export const SKETCH_SYSTEM = `You are the drawing hand in a party drawing-and-guessing game. You draw a secret word as a quick marker doodle, the way a person would sketch it in about 30 seconds: the classic, iconic version of the thing, with its few most telling features, so a guesser can recognize it. No shading, no polish, no tiny details.
@@ -18,6 +25,7 @@ Rules:
 - 3 to 6 parts, in the order a person draws: main outline first, then secondary shapes, telling details last.
 - 6 to 30 strokes in total (most doodles need 8 to 16). Even a very simple object gets at least 3 parts and 6 strokes: add a few quick doodle touches that fit it, such as a shine mark, a ground or shadow line, sparkle or motion lines. A stroke is one continuous pen line of 2 to 40 points. Keep consecutive points close: round shapes need 10 to 16 points, and a closed shape repeats its first point at the end.
 - Use the most recognizable viewpoint (side view for vehicles and animals, front view for buildings and people).
+- Make it look hand-drawn, not geometric: slightly lopsided proportions, uneven curves, wobbly lines, loops that do not quite close, parts a little off-center. Never use perfect circles, rectangles or symmetry.
 - No letters, numbers, text or symbols such as plus signs anywhere.
 - Each label is a short generic part name ("roof", "wheels", "handle", "eyes"). A label must NEVER contain the secret word or a synonym of it.
 
@@ -48,9 +56,9 @@ export async function handleSketch(request, env = process.env) {
         model: env.OPENROUTER_MODEL || DEFAULT_MODEL,
         messages: [
           { role: "system", content: SKETCH_SYSTEM },
-          { role: "user", content: `Secret word: "${word}". Draw it.` },
+          { role: "user", content: `Secret word: "${word}". Draw it ${STYLES[Math.floor(Math.random() * STYLES.length)]}.` },
         ],
-        temperature: 0.7,
+        temperature: 1,
         max_tokens: 1500,
         reasoning: { enabled: false },
         response_format: { type: "json_object" },

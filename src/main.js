@@ -9,7 +9,7 @@ import { normalizeSketch } from "./sketch-schema.js";
 import fallbackSketches from "./data/fallback-sketches.json";
 
 const ROUND_SECONDS = 60;
-const LOOK_EVERY_MS = 8000; // the persona looks at the player's drawing on a fixed beat
+const LOOK_EVERY_MS = 7000; // the persona looks at the player's drawing on a fixed beat
 const ROUNDS = ["you", "mira", "you", "mira"];
 
 const $ = (id) => document.getElementById(id);
@@ -171,8 +171,7 @@ function handleInterfaceEvent(event) {
     // Backup referee: a correct word said out loud counts as Mira's guess.
     const r = game.round;
     if (game.phase === "round" && r?.who === "you" && !r.solved && mentionsWord(call.reply, r.word, r.aliases)) {
-      addFeed("mira", r.word, "correct", "said out loud");
-      solveRound("mira");
+      solveRound("mira", { deferred: { text: r.word, via: "said out loud" } });
     }
   }
   if (event.type === "session.input_transcript.done") onPlayerSpoke(String(event.transcript ?? event.text ?? ""));
@@ -449,6 +448,7 @@ function tick() {
   if (game.phase !== "round" || !r) return;
   const left = Math.max(0, (r.deadline - Date.now()) / 1000);
   setTimer(left, ROUND_SECONDS);
+  if (r.solved) return;
   if (left <= 0) return endRound(null);
 
   if (r.who === "you") {
@@ -560,7 +560,24 @@ el.guessForm.addEventListener("submit", (event) => {
   el.guessInput.focus();
 });
 
-function solveRound(winner) {
+/** Resolves once Mira has stopped talking (after at least minMs), or after maxMs. */
+function afterPersonaSpeech(minMs = 1600, maxMs = 7000) {
+  return new Promise((resolve) => {
+    const start = Date.now();
+    let quietSince = 0;
+    const poll = setInterval(() => {
+      const t = Date.now() - start;
+      if (call.personaSpeaking) quietSince = 0;
+      else if (!quietSince) quietSince = Date.now();
+      if (t >= maxMs || (t >= minMs && quietSince && Date.now() - quietSince >= 700) || !session.live) {
+        clearInterval(poll);
+        resolve();
+      }
+    }, 120);
+  });
+}
+
+function solveRound(winner, { deferred = null } = {}) {
   const r = game.round;
   if (r.solved) return;
   r.solved = true;
@@ -571,7 +588,15 @@ function solveRound(winner) {
   const drawer = r.who === "you" ? "you" : "mira";
   const bonus = points ? DRAWER_BONUS : 0;
   game.scores[drawer] += bonus;
-  endRound({ winner, points, bonus, seconds: Math.round(ROUND_SECONDS - left) });
+  const result = { winner, points, bonus, seconds: Math.round(ROUND_SECONDS - left) };
+  if (!deferred) return endRound(result);
+  // Mira's guess is only confirmed on screen once she has finished saying it.
+  clearInterval(game.tick);
+  afterPersonaSpeech().then(() => {
+    if (game.round !== r || game.phase !== "round") return;
+    addFeed("mira", deferred.text, "correct", deferred.via);
+    endRound(result);
+  });
 }
 
 async function endRound(result) {
@@ -691,11 +716,11 @@ async function runTool({ name, arguments: args }) {
     if (!live || r.who !== "you") return { output: { verdict: "not_counted", message: live ? "It's your turn to draw, not to guess." : "No guessing round is running right now." } };
     const verdict = judgeGuess(guess, r.word, r.aliases);
     r.guesses.push(verdict === "correct" ? null : guess);
-    addFeed("mira", guess, verdict, "guess");
     if (verdict === "correct") {
-      solveRound("mira");
+      solveRound("mira", { deferred: { text: guess, via: "guess" } });
       return { output: { verdict: "correct", message: "Correct! The app has ended the round and updated the score." } };
     }
+    addFeed("mira", guess, verdict, "guess");
     return { output: { verdict, message: verdict === "close" ? "Close, but not it. Try a related word." : "Wrong. Do not guess this word again." } };
   }
 
@@ -706,10 +731,9 @@ async function runTool({ name, arguments: args }) {
     const left = result.parts_left;
     return {
       output: {
-        drawn: result.drawn ?? null,
-        parts_left: left,
+                parts_left: left,
         seconds_left: Math.round((r.deadline - Date.now()) / 1000),
-        message: left > 0 ? "Call draw_next_part again now." : "Your sketch is finished. Stop drawing, and give one short hint about the shapes without saying the word.",
+        message: left > 0 ? "Call draw_next_part again now." : "Your sketch is finished. Stop drawing and say one short playful line, like asking if they can see it yet. Do not describe or name the drawing.",
       },
       options: left > 0 ? { reply: false } : undefined,
     };

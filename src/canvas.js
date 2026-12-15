@@ -76,7 +76,7 @@ export function createCanvas({ canvas, pen, onStroke }) {
     render();
   });
   canvas.addEventListener("pointermove", (event) => {
-    if (!current) return;
+    if (current?.by !== "player") return; // hovering must never touch the persona's stroke
     const events = event.getCoalescedEvents?.() ?? [event];
     for (const e of events) current.points.push(toPoint(e));
     render();
@@ -94,6 +94,11 @@ export function createCanvas({ canvas, pen, onStroke }) {
   canvas.addEventListener("lostpointercapture", finish);
 
   /** Densifies a polyline and adds a slow wobble, so it reads as hand-drawn. */
+  let hand = null; // one slight tilt/scale/shift per drawing, like a real hand
+  function newHand() {
+    const r = (a) => (Math.random() - 0.5) * 2 * a;
+    hand = { rot: r(0.1), scale: 1 + r(0.08), dx: r(0.03), dy: r(0.03) };
+  }
   function humanize(points, seed) {
     const out = [];
     for (let i = 0; i < points.length - 1; i++) {
@@ -103,10 +108,21 @@ export function createCanvas({ canvas, pen, onStroke }) {
       for (let k = 0; k < steps; k++) out.push([x1 + ((x2 - x1) * k) / steps, y1 + ((y2 - y1) * k) / steps]);
     }
     out.push(points[points.length - 1]);
-    return out.map(([x, y], i) => [
-      x + Math.sin(i * 0.21 + seed) * 0.0022,
-      y + Math.cos(i * 0.17 + seed * 1.7) * 0.0022,
-    ]);
+    // Each stroke drifts as a whole, wobbles slowly and shakes a little.
+    const ox = (Math.random() - 0.5) * 0.02;
+    const oy = (Math.random() - 0.5) * 0.02;
+    // The far end drifts away from where it should land, so loops never quite close.
+    const ex = (Math.random() - 0.5) * 0.03;
+    const ey = (Math.random() - 0.5) * 0.03;
+    const n = out.length;
+    return out.map(([x, y], i) => {
+      const edge = Math.min(1, i / 4, (n - 1 - i) / 4); // ends wobble less, middles more
+      const t = n > 1 ? i / (n - 1) : 0;
+      return [
+        x + ox + ex * t * t + Math.sin(i * 0.11 + seed) * 0.011 * edge + (Math.random() - 0.5) * 0.003,
+        y + oy + ey * t * t + Math.cos(i * 0.09 + seed * 1.7) * 0.011 * edge + (Math.random() - 0.5) * 0.003,
+      ];
+    });
   }
 
   function movePen(point, visible) {
@@ -121,11 +137,17 @@ export function createCanvas({ canvas, pen, onStroke }) {
    * Animates one part of a persona sketch (strokes in a 0..100 box) as a
    * marker being dragged. Resolves when drawn, or early if cancelled.
    */
-  function drawPart(part, { speed = 0.55 } = {}) {
+  function drawPart(part, { speed = 0.24 } = {}) {
     cancelAnimation();
     // Map the square 0..100 box into the middle of the 4:3 canvas.
     const box = 0.84;
-    const toCanvas = ([x, y]) => [0.5 + ((x / 100 - 0.5) * box) / ASPECT, 0.5 + (y / 100 - 0.5) * box];
+    if (!hand) newHand();
+    const toCanvas = ([x, y]) => {
+      const u = (x / 100 - 0.5) * box * hand.scale;
+      const v = (y / 100 - 0.5) * box * hand.scale;
+      const c = Math.cos(hand.rot), sn = Math.sin(hand.rot);
+      return [0.5 + hand.dx + (u * c - v * sn) / ASPECT, 0.5 + hand.dy + u * sn + v * c];
+    };
     const queue = part.strokes.map((stroke, i) => humanize(stroke.map(toCanvas), i * 2.3 + Math.random()));
     return new Promise((resolve) => {
       let cancelled = false;
@@ -154,11 +176,11 @@ export function createCanvas({ canvas, pen, onStroke }) {
         if (!stroke) {
           const next = queue.shift();
           if (!next) return done();
-          stroke = { color: PERSONA_COLOR, size: 0.009, points: [next[0]], by: "persona", source: next };
+          stroke = { color: PERSONA_COLOR, size: 0.009, points: [next[0]], by: "persona", source: next, pace: 0.7 + Math.random() * 0.7 };
           index = 1;
         }
         // Advance along the stroke at roughly constant pen speed (canvas widths per second).
-        let budget = (speed * dt) / 1000;
+        let budget = (speed * dt * (stroke.pace ?? 1)) / 1000;
         const src = stroke.source;
         while (budget > 0 && index < src.length) {
           const prev = stroke.points[stroke.points.length - 1];
@@ -174,7 +196,7 @@ export function createCanvas({ canvas, pen, onStroke }) {
           stroke = null;
           current = null;
           version++;
-          pauseUntil = now + 140 + Math.random() * 160; // pen lifts between strokes
+          pauseUntil = now + 380 + Math.random() * 520; // pen lifts between strokes
         }
         requestAnimationFrame(tick);
       };
@@ -206,6 +228,7 @@ export function createCanvas({ canvas, pen, onStroke }) {
       }
     },
     clear() {
+      hand = null;
       cancelAnimation();
       strokes = [];
       current = null;
