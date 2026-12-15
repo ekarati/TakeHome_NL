@@ -170,7 +170,7 @@ export function createCanvas({ canvas, pen, onChange }) {
    * Animates one part of a persona sketch (strokes in a 0..100 box) as a
    * marker being dragged. Resolves when drawn, or early if cancelled.
    */
-  function drawPart(part, { speed = 0.24 } = {}) {
+  function drawPart(part, { speed = 0.24, color = PERSONA_COLOR, pause, instant = false } = {}) {
     cancelAnimation();
     // Map the square 0..100 box into the middle of the 4:3 canvas.
     const box = 0.84;
@@ -182,6 +182,12 @@ export function createCanvas({ canvas, pen, onChange }) {
       return [0.5 + hand.dx + (u * c - v * sn) / ASPECT, 0.5 + hand.dy + u * sn + v * c];
     };
     const queue = part.strokes.map((stroke, i) => humanize(stroke.map(toCanvas), i * 2.3 + Math.random()));
+    if (instant) {
+      for (const points of queue) strokes.push({ color, size: 0.009, points, by: "persona" });
+      version += queue.length;
+      render();
+      return Promise.resolve(true);
+    }
     return new Promise((resolve) => {
       let cancelled = false;
       let stroke = null;
@@ -209,7 +215,7 @@ export function createCanvas({ canvas, pen, onChange }) {
         if (!stroke) {
           const next = queue.shift();
           if (!next) return done();
-          stroke = { color: PERSONA_COLOR, size: 0.009, points: [next[0]], by: "persona", source: next, pace: 0.7 + Math.random() * 0.7 };
+          stroke = { color, size: 0.009, points: [next[0]], by: "persona", source: next, pace: 0.7 + Math.random() * 0.7 };
           index = 1;
         }
         // Advance along the stroke at roughly constant pen speed (canvas widths per second).
@@ -229,7 +235,7 @@ export function createCanvas({ canvas, pen, onChange }) {
           stroke = null;
           current = null;
           version++;
-          pauseUntil = now + 380 + Math.random() * 520; // pen lifts between strokes
+          pauseUntil = now + (pause ?? 380 + Math.random() * 520); // pen lifts between strokes
         }
         requestAnimationFrame(tick);
       };

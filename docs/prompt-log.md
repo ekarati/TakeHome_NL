@@ -572,3 +572,25 @@ I want the describe it mode to be It tells me to draw one round, and then I inst
 Also in the beginning of that mode, few seconds go by with the persona just introducing the game. Ensure the counter only starts after she is done saying she's host and saying what the game is briefly.
 
 In the team up mode. Sonia says she'll start off but she doesnt and I have to draw first. Ensure the persona doesnt say that and its clear its my turn. Also when the rival persona guessed, I really only want her to finish speaking before the app registers the word. It basically showed boat was guessed and then I sat for 10 seconds listening to her talk until she said the word.
+
+### Response (2026-12-14 22:36:13 CST, model: claude-opus-5-5)
+I've made all four changes, and they're live at https://draw-me-something.vercel.app (build `2b47712`, pushed to GitHub).
+
+**Describe it now takes turns.** In round 1 Mira describes and you draw and guess. In round 2 you get a secret word (in a live test it was "space shuttle") and tell her what to draw step by step. She draws each step and guesses with her tool, and the game judges her guesses. If you say the word out loud, the round doesn't score. If she doesn't draw a step within about 6 seconds, the app draws it for her.
+
+**The timer waits for the intro.** In a live test the clock stayed at 120 for about 17 seconds while Mira explained the mode. It started only once she finished, and her first step ("Draw a square in the middle…") came straight after. This applies to every round in every mode.
+
+**Team up: you always start.** Mira is now told you go first and never to say she'll start. In the live test she said "you're up first. Get us started on the canvas." A banner above the canvas now stays up the whole round and shows whose turn it is: "Your turn: you start the drawing…" or "Mira's turn…". I also made the banner let strokes through, so you can draw underneath it.
+
+**The rival's correct guess waits until she's finished talking.** The word is only marked as guessed once she has finished speaking, up to 20 seconds. The time that counts for scoring is still the moment she guessed.
+
+**What's tested:** 30 unit tests pass, including a new one for drawing from your described steps. The timing and Team up openings were checked in live sessions in a headless browser.
+
+**What I couldn't test:**
+- **Speaking instructions to Mira.** A headless browser can't talk, so please play a Describe it game and give her a few steps in round 2.
+- **Her drawing your steps needs the OpenRouter key.** It's set on the live site. Without it, she asks you to describe the step differently, so that round doesn't really work.
+- **The rival's delayed correct guess:** in the test, Sonia only made wrong guesses.
+
+It's 22:36 and the deadline is 01:18. I'd like to freeze features now and spend the rest on the delivery files (README, DECISIONS, DX, TRANSCRIPT), then the zip and its checks.
+
+Shall I freeze features and start on the delivery files?

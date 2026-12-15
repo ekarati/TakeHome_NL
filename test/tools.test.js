@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validateArgs, createTools } from "../src/tools.js";
+import { createGame } from "../src/game/rules.js";
 
 test("argument validation", () => {
   assert.ok(validateArgs("submit_guess", { guess: "cat" }).value);
@@ -20,7 +21,7 @@ function fakeCtx(role = "human") {
   return {
     solved,
     liveRound: () => r, phase: () => "round", isCurrent: () => true,
-    game: () => ({ index: 0, mode: "versus", scores: { you: 0, mira: 0 }, team: {}, phase: "round" }),
+    game: () => ({ ...createGame(), index: 0, phase: "round" }),
     board: { version: 3, strokeCount: 2, isEmpty: true, snapshot: () => "data:image/jpeg;base64,AA" },
     attention: { markInspected: () => ({ changed: true }), request() {} },
     judge: (g) => (g === "cat" ? "correct" : "wrong"),
@@ -53,6 +54,19 @@ test("game state for a guessing persona never contains a word", async () => {
   const tools = createTools(fakeCtx("human"));
   const s = await tools.run({ callId: "c4", name: "get_game_state", arguments: {} });
   assert.ok(!JSON.stringify(s).includes("word"));
+  assert.equal(s.output.of, 4);
+});
+test("the host sees the same cooperative score and goal in a quick game", async () => {
+  for (const mode of ["team", "describe"]) {
+    const game = createGame(mode, "test", 2);
+    game.team.score = 125;
+    game.team.solved = 1;
+    const ctx = fakeCtx(game.rounds[0].role);
+    const tools = createTools({ ...ctx, game: () => game });
+    const { output } = await tools.run({ callId: "state", name: "get_game_state", arguments: {} });
+    assert.equal(output.of, 2);
+    assert.deepEqual(output.team, { score: 125, solved: 1, goal: 1, streak: 0 });
+  }
 });
 test("bad arguments come back as an error the persona can say", async () => {
   const tools = createTools(fakeCtx("human"));

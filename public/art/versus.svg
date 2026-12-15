@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 144" fill="none" stroke="#1e2131" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Two pencils, crossed nibs -->
+  <path stroke="#cbd9ff" stroke-width="16" d="M49 77Q100 39 160 29L51 93Q114 60 189 45L60 111Q119 84 189 68L86 119Q137 96 186 89L142 114"/>
+  <g transform="rotate(-47 120 75)">
+    <path fill="#ff7460" d="M49 62L160 63 159 86 48 87Q41 82 44 68Z"/>
+    <path fill="#ffd5b7" d="M159 63L191 76 159 86 162 79 157 74 162 69Z"/>
+    <path fill="#1e2131" d="M179 71L191 76 178 80Z"/>
+    <path d="M64 71L153 70M67 81L151 80" stroke-width="1.9"/>
+    <path fill="#fffdf6" d="M51 62L62 62 61 87 50 87Z"/>
+    <path d="M55 64L54 85" stroke-width="1.6"/>
+    <path fill="#fcab9f" d="M50 62L49 87 38 86Q30 84 32 71Q33 61 41 62Z"/>
+    <path stroke="white" d="M70 66L140 66" stroke-width="2"/>
+  </g>
+  <g transform="rotate(42 120 75)">
+    <path fill="#4070fa" d="M53 59L158 60 159 87 53 86Z"/>
+    <path fill="#ffd5b7" d="M158 60L193 73 159 87 163 78 157 73 162 67Z"/>
+    <path fill="#1e2131" d="M180 69L193 73 179 79Z"/>
+    <path d="M64 68L155 68M65 79L153 78" stroke-width="2"/>
+    <path fill="#fffdf6" d="M49 59H62L61 86 49 87Z"/>
+    <path d="M54 62V84" stroke-width="1.8"/>
+    <path fill="#ffaaa1" d="M50 59L49 87 38 87Q29 85 31 70Q32 59 39 59Z"/>
+    <path stroke="#fff" d="M69 64L143 64" stroke-width="2"/>
+  </g>
+  <path fill="#ffda45" d="M122 10L103 35 117 34 112 51 136 23 122 25 131 9Z"/>
+  <path d="M80 68L67 64M77 77L56 81M81 84L73 91M159 66L172 61M163 74L188 76M160 82L172 89"/>
+  <path stroke-width="2.6" d="M38 44l1 12m-7-5 13-2M199 90l-1 16m-7-9 15 2M143 15l3 6M200 29l4-3"/>
+</svg>

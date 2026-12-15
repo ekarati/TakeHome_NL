@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 280" preserveAspectRatio="none" fill="none" stroke="#232134" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+  <!-- One half, reflected at the center seam. -->
+  <path fill="#ef584f" d="M-4-4H238Q236 146 240 267Q218 280 191 268Q161 286 127 269Q99 282 68 266Q37 281-4 269Z"/>
+  <g fill="#be3945" stroke="none">
+    <path d="M-3 19L45 26Q18 111 9 272L-3 269ZM67 267Q62 145 103 28L63 26Q33 161 39 274Z"/>
+    <path d="M127 269Q120 177 145 37L124 30Q95 185 101 275Z"/>
+    <path d="M191 269Q177 124 203 21L184 23Q154 136 161 277Z"/>
+    <path d="M239 267Q228 121 235 0L222 11Q213 142 222 273Z"/>
+  </g>
+  <g fill="#ff8370" stroke="none">
+    <path d="M51 42Q19 118 15 208Q29 103 56 54ZM106 61Q77 125 77 243Q91 109 106 61ZM159 63Q137 140 138 229Q150 103 159 63ZM211 54Q194 120 204 211Q203 113 211 54Z"/>
+  </g>
+  <path d="M69 265Q63 154 88 81M128 269Q122 169 137 109M191 268Q181 160 192 88M36 220Q36 150 48 105M101 213Q103 169 109 144M165 83L159 130M223 135L226 174" stroke-width="2.3"/>
+  <path fill="#ffdb67" stroke-width="2.2" d="M-4 247Q31 260 68 245Q94 261 127 248Q159 265 190 247Q211 261 239 245V254Q217 269 190 256Q161 275 127 257Q95 270 68 254Q33 269-4 256Z"/>
+  <g fill="#ffe46f" stroke-width="2.6">
+    <path d="M155 123Q156 143 168 145Q156 147 154 164Q152 147 139 146Q152 143 155 123Z"/>
+    <path d="M39 176Q41 190 52 191Q41 192 38 205Q37 193 25 191Q37 189 39 176Z"/>
+  </g>
+  <path stroke="#ffe78a" stroke-width="3.4" d="M81 87l-1 15m-6-8 13 1m114 103 1 12m-7-6 13-1"/>
+  <g stroke-width="2"><path d="M49 231l-4 9m10-8-3 6m63-1-2 7m8-8-2 6m55-5-1 8m6-10-1 8"/></g>
+</svg>

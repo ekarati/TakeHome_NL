@@ -3,6 +3,8 @@
 // boundary), returns compact truthful results, and answers a repeated call id
 // with its first answer. The persona never receives the player's secret word.
 
+import { teamGoal } from "./game/rules.js";
+
 const fail = (message) => ({ output: { error: { message } } });
 const str = (v, max) => (typeof v === "string" && v.trim().length > 0 && v.length <= max ? v.trim() : null);
 const num = (v, lo, hi) => (typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
@@ -116,18 +118,23 @@ export function createTools(ctx) {
 
       case "get_game_state": {
         const g = ctx.game();
-        if (!r) return { output: { phase: g.phase, round: g.index + 1, of: 4, message: "No round is running." } };
+        if (!r) return { output: { phase: g.phase, round: g.index + 1, of: g.rounds.length, message: "No round is running." } };
         const state = {
           mode: g.mode,
           round: g.index + 1,
-          of: 4,
-          you_are: r.role === "human" ? "guessing the player's drawing" : r.role === "instruct" ? "drawing what the player describes, then guessing" : r.role === "describe" ? "describing your secret word for the player to draw" : "drawing your own secret word",
+          of: g.rounds.length,
+          you_are: {
+            human: "guessing the player's drawing", ai: "drawing your own secret word",
+            instruct: "drawing what the player describes, then guessing",
+            describe: "describing your secret word for the player to draw",
+            together: "drawing together, " + (r.turn === "you" ? "player's turn" : "your turn"),
+          }[r.role],
           ...meta(r),
           your_wrong_guesses: r.role === "human" ? r.wrong : undefined,
           player_wrong_guesses: r.role === "ai" ? r.wrong : undefined,
           guessing_on_hold: r.role === "human" ? r.holding : undefined,
         };
-        if (g.mode === "team") state.team = { score: g.team.score, solved: g.team.solved, goal: 3, streak: g.team.streak };
+        if (g.mode !== "versus") state.team = { score: g.team.score, solved: g.team.solved, goal: teamGoal(g), streak: g.team.streak };
         else state.score = { player: g.scores.you, you: g.scores.mira };
         return { output: state };
       }
