@@ -89,3 +89,6 @@ desktop.ini
 # ---- Archives (submission ZIP is built outside the repo) ----
 *.zip
 *.tar.gz
+
+# Assessment brief PDF contains the live API key — never commit
+reference/*.pdf

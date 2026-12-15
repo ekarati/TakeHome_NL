@@ -1,0 +1,230 @@
+// The shared canvas: the player's pointer strokes, the persona's animated
+// marker strokes, and JPEG snapshots for the persona's look_at_canvas tool.
+// Strokes are kept as data in a 0..1 space so any screen size renders them.
+
+const ASPECT = 4 / 3;
+export const PERSONA_COLOR = "#2b50d8";
+
+export function createCanvas({ canvas, pen, onStroke }) {
+  const ctx = canvas.getContext("2d");
+  /** @type {{color: string, size: number, points: number[][], by: string}[]} */
+  let strokes = [];
+  let current = null;
+  let enabled = false;
+  let color = "#1d1d1f";
+  let size = 0.008;
+  let animating = null; // { cancel: () => void }
+  let version = 0;
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round((rect.width / ASPECT) * dpr);
+    render();
+  }
+  new ResizeObserver(resize).observe(canvas);
+
+  function drawStroke(c, s, w, h) {
+    const pts = s.points;
+    if (!pts.length) return;
+    c.strokeStyle = s.color;
+    c.fillStyle = s.color;
+    c.lineWidth = Math.max(1.5, s.size * w);
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    if (pts.length === 1) {
+      c.beginPath();
+      c.arc(pts[0][0] * w, pts[0][1] * h, c.lineWidth / 2, 0, Math.PI * 2);
+      c.fill();
+      return;
+    }
+    c.beginPath();
+    c.moveTo(pts[0][0] * w, pts[0][1] * h);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = ((pts[i][0] + pts[i + 1][0]) / 2) * w;
+      const my = ((pts[i][1] + pts[i + 1][1]) / 2) * h;
+      c.quadraticCurveTo(pts[i][0] * w, pts[i][1] * h, mx, my);
+    }
+    const last = pts[pts.length - 1];
+    c.lineTo(last[0] * w, last[1] * h);
+    c.stroke();
+  }
+
+  function paint(c, w, h, list) {
+    c.fillStyle = "#ffffff";
+    c.fillRect(0, 0, w, h);
+    for (const s of list) drawStroke(c, s, w, h);
+  }
+
+  function render() {
+    paint(ctx, canvas.width, canvas.height, current ? [...strokes, current] : strokes);
+  }
+
+  function toPoint(event) {
+    const rect = canvas.getBoundingClientRect();
+    return [
+      Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
+      Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)),
+    ];
+  }
+
+  canvas.addEventListener("pointerdown", (event) => {
+    if (!enabled || event.button > 0) return;
+    canvas.setPointerCapture(event.pointerId);
+    current = { color, size, points: [toPoint(event)], by: "player" };
+    render();
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (!current) return;
+    const events = event.getCoalescedEvents?.() ?? [event];
+    for (const e of events) current.points.push(toPoint(e));
+    render();
+  });
+  const finish = () => {
+    if (current?.by !== "player") return;
+    strokes.push(current);
+    current = null;
+    version++;
+    render();
+    onStroke?.();
+  };
+  canvas.addEventListener("pointerup", finish);
+  canvas.addEventListener("pointercancel", finish);
+  canvas.addEventListener("lostpointercapture", finish);
+
+  /** Densifies a polyline and adds a slow wobble, so it reads as hand-drawn. */
+  function humanize(points, seed) {
+    const out = [];
+    for (let i = 0; i < points.length - 1; i++) {
+      const [x1, y1] = points[i];
+      const [x2, y2] = points[i + 1];
+      const steps = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 0.006));
+      for (let k = 0; k < steps; k++) out.push([x1 + ((x2 - x1) * k) / steps, y1 + ((y2 - y1) * k) / steps]);
+    }
+    out.push(points[points.length - 1]);
+    return out.map(([x, y], i) => [
+      x + Math.sin(i * 0.21 + seed) * 0.0022,
+      y + Math.cos(i * 0.17 + seed * 1.7) * 0.0022,
+    ]);
+  }
+
+  function movePen(point, visible) {
+    if (!pen) return;
+    pen.hidden = !visible;
+    if (!point) return;
+    const rect = canvas.getBoundingClientRect();
+    pen.style.transform = `translate(${point[0] * rect.width}px, ${point[1] * rect.height}px)`;
+  }
+
+  /**
+   * Animates one part of a persona sketch (strokes in a 0..100 box) as a
+   * marker being dragged. Resolves when drawn, or early if cancelled.
+   */
+  function drawPart(part, { speed = 0.55 } = {}) {
+    cancelAnimation();
+    // Map the square 0..100 box into the middle of the 4:3 canvas.
+    const box = 0.84;
+    const toCanvas = ([x, y]) => [0.5 + ((x / 100 - 0.5) * box) / ASPECT, 0.5 + (y / 100 - 0.5) * box];
+    const queue = part.strokes.map((stroke, i) => humanize(stroke.map(toCanvas), i * 2.3 + Math.random()));
+    return new Promise((resolve) => {
+      let cancelled = false;
+      let stroke = null;
+      let index = 0;
+      let last = performance.now();
+      let pauseUntil = 0;
+      const done = () => {
+        if (stroke) {
+          strokes.push(stroke);
+          stroke = null;
+          version++;
+        }
+        movePen(null, false);
+        current = null;
+        animating = null;
+        render();
+        resolve(!cancelled);
+      };
+      animating = { cancel: () => { cancelled = true; done(); } };
+      const tick = (now) => {
+        if (cancelled) return;
+        const dt = Math.min(64, now - last);
+        last = now;
+        if (now < pauseUntil) return requestAnimationFrame(tick);
+        if (!stroke) {
+          const next = queue.shift();
+          if (!next) return done();
+          stroke = { color: PERSONA_COLOR, size: 0.009, points: [next[0]], by: "persona", source: next };
+          index = 1;
+        }
+        // Advance along the stroke at roughly constant pen speed (canvas widths per second).
+        let budget = (speed * dt) / 1000;
+        const src = stroke.source;
+        while (budget > 0 && index < src.length) {
+          const prev = stroke.points[stroke.points.length - 1];
+          budget -= Math.hypot(src[index][0] - prev[0], src[index][1] - prev[1]);
+          stroke.points.push(src[index++]);
+        }
+        current = stroke;
+        movePen(stroke.points[stroke.points.length - 1], true);
+        render();
+        if (index >= src.length) {
+          delete stroke.source;
+          strokes.push(stroke);
+          stroke = null;
+          current = null;
+          version++;
+          pauseUntil = now + 140 + Math.random() * 160; // pen lifts between strokes
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+
+  function cancelAnimation() {
+    animating?.cancel();
+  }
+
+  return {
+    setEnabled(value) {
+      enabled = value;
+      canvas.classList.toggle("is-locked", !value);
+      if (!value) finish();
+    },
+    setColor(value) { color = value; },
+    setSize(value) { size = value; },
+    undo() {
+      for (let i = strokes.length - 1; i >= 0; i--) {
+        if (strokes[i].by === "player") {
+          strokes.splice(i, 1);
+          version++;
+          render();
+          onStroke?.();
+          return;
+        }
+      }
+    },
+    clear() {
+      cancelAnimation();
+      strokes = [];
+      current = null;
+      version++;
+      render();
+    },
+    drawPart,
+    cancelAnimation,
+    get version() { return version; },
+    get isEmpty() { return strokes.length === 0; },
+    get strokeCount() { return strokes.length; },
+    /** A small JPEG of the canvas on white, for the persona's eyes and the recap. */
+    snapshot(width = 640, quality = 0.72) {
+      const off = document.createElement("canvas");
+      off.width = width;
+      off.height = Math.round(width / ASPECT);
+      paint(off.getContext("2d"), off.width, off.height, strokes);
+      return off.toDataURL("image/jpeg", quality);
+    },
+    resize,
+  };
+}

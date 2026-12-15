@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Draw Me Something: a drawing game with an AI host</title>
+    <meta name="description" content="Take turns drawing and guessing with Mira, an AI host you talk to face to face." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✏️</text></svg>" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <!-- Intro: what this is, how to play, the microphone, then Start. -->
+    <main id="intro" class="screen intro" aria-labelledby="intro-title">
+      <section class="intro-copy">
+        <h1 id="intro-title">Draw Me Something</h1>
+        <p class="lede">A five-minute drawing game with <strong>Mira</strong>, an AI host you talk to face to face. One of you draws, the other guesses out loud.</p>
+
+        <ol class="match" aria-label="How a game goes: four rounds">
+          <li class="match-round" data-who="you"><span class="match-n">Round 1</span><strong>You draw</strong><span>Mira guesses</span></li>
+          <li class="match-round" data-who="mira"><span class="match-n">Round 2</span><strong>Mira draws</strong><span>you guess</span></li>
+          <li class="match-round" data-who="you"><span class="match-n">Round 3</span><strong>You draw</strong><span>Mira guesses</span></li>
+          <li class="match-round" data-who="mira"><span class="match-n">Round 4</span><strong>Mira draws</strong><span>you guess</span></li>
+        </ol>
+        <p class="rules">Each round lasts a minute. When you draw, only you see the secret word. When Mira draws, say your guesses out loud or type them. Faster guesses score more, and the game, not Mira, decides whether a guess is right.</p>
+
+        <div class="intro-actions">
+          <button id="start" class="btn btn-primary btn-big" type="button">Start the game</button>
+          <p class="mic-note">Your browser will ask to use your <strong>microphone</strong> so Mira can hear you. The camera stays off. No microphone? You can still play by typing.</p>
+        </div>
+      </section>
+
+      <figure class="intro-demo" aria-label="Example: Mira drawing a secret word">
+        <div class="demo-paper">
+          <canvas id="demo-canvas" aria-hidden="true"></canvas>
+          <div class="pen" id="demo-pen" hidden aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34"><path d="M3 21l3.5-1 11-11-2.5-2.5-11 11L3 21z" fill="#2b50d8"/><path d="M15 6.5l2.5 2.5 2-2a1.8 1.8 0 000-2.5 1.8 1.8 0 00-2.5 0l-2 2z" fill="#1d1d1f"/></svg></div>
+        </div>
+        <figcaption><span class="blanks" id="demo-word">_ _ _ _ _ _ _</span><span class="muted" id="demo-caption">Mira is drawing. Can you guess it?</span></figcaption>
+      </figure>
+      <p class="intro-foot">Mira is an AI. Your voice is processed by the AI service only while you play; this app saves nothing.</p>
+    </main>
+
+    <!-- Game -->
+    <main id="game" class="screen game" hidden>
+      <aside class="host" aria-label="Mira, your AI host">
+        <div class="host-video" id="host-video">
+          <video id="avatar-video" autoplay playsinline muted></video>
+          <audio id="avatar-audio" autoplay></audio>
+          <div class="host-overlay" id="host-overlay">
+            <div class="spinner" aria-hidden="true"></div>
+            <p id="host-overlay-text">Mira is getting ready…</p>
+          </div>
+          <span class="ai-badge">AI</span>
+          <span class="speaking" id="speaking" hidden>speaking</span>
+        </div>
+        <div class="host-meta">
+          <div>
+            <strong>Mira</strong> <span class="muted">· AI host</span>
+          </div>
+          <span class="pill" id="call-status" data-tone="wait">Connecting</span>
+        </div>
+        <div class="controls" role="group" aria-label="Call settings">
+          <button id="mic-toggle" class="btn btn-ghost" type="button" aria-pressed="false">Mute mic</button>
+          <label class="volume">
+            <span>Mira's volume</span>
+            <input id="volume" type="range" min="0" max="1" step="0.05" value="0.9" />
+          </label>
+          <button id="restart" class="btn btn-ghost" type="button">Start over</button>
+          <button id="hangup" class="btn btn-ghost btn-danger" type="button">End call</button>
+        </div>
+        <p class="you-status" id="you-status" aria-live="polite"></p>
+      </aside>
+
+      <section class="board" aria-label="Shared canvas">
+        <header class="round-bar">
+          <div class="round-info">
+            <span class="round-num" id="round-num">Warm-up</span>
+            <span class="round-role" id="round-role">Doodle anything while Mira gets ready</span>
+          </div>
+          <div class="word" id="word" aria-live="polite"></div>
+          <div class="timer" id="timer" aria-label="Time left">
+            <svg viewBox="0 0 36 36" aria-hidden="true"><circle class="timer-track" cx="18" cy="18" r="15.5"/><circle class="timer-fill" id="timer-fill" cx="18" cy="18" r="15.5"/></svg>
+            <span id="timer-text">–</span>
+          </div>
+        </header>
+        <div class="canvas-wrap">
+          <canvas id="canvas" aria-label="Drawing canvas"></canvas>
+          <div class="pen" id="pen" hidden aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="34" height="34"><path d="M3 21l3.5-1 11-11-2.5-2.5-11 11L3 21z" fill="#2b50d8"/><path d="M15 6.5l2.5 2.5 2-2a1.8 1.8 0 000-2.5 1.8 1.8 0 00-2.5 0l-2 2z" fill="#1d1d1f"/></svg>
+          </div>
+          <div class="canvas-banner" id="canvas-banner" hidden></div>
+          <div class="interstitial" id="interstitial" hidden></div>
+        </div>
+        <div class="toolbar" id="toolbar" role="toolbar" aria-label="Drawing tools">
+          <div class="swatches" role="radiogroup" aria-label="Colour">
+            <button class="swatch is-on" data-color="#1d1d1f" style="--c:#1d1d1f" aria-label="Black" role="radio" aria-checked="true"></button>
+            <button class="swatch" data-color="#e0442f" style="--c:#e0442f" aria-label="Red" role="radio" aria-checked="false"></button>
+            <button class="swatch" data-color="#1f9d55" style="--c:#1f9d55" aria-label="Green" role="radio" aria-checked="false"></button>
+            <button class="swatch" data-color="#f4b400" style="--c:#f4b400" aria-label="Yellow" role="radio" aria-checked="false"></button>
+            <button class="swatch" data-color="#8b5a2b" style="--c:#8b5a2b" aria-label="Brown" role="radio" aria-checked="false"></button>
+          </div>
+          <div class="sizes" role="radiogroup" aria-label="Pen size">
+            <button class="size is-on" data-size="0.008" aria-label="Thin pen" role="radio" aria-checked="true"><i style="--s:6px"></i></button>
+            <button class="size" data-size="0.02" aria-label="Thick pen" role="radio" aria-checked="false"><i style="--s:14px"></i></button>
+          </div>
+          <button id="undo" class="btn btn-ghost" type="button">Undo</button>
+          <button id="clear" class="btn btn-ghost" type="button">Clear</button>
+          <button id="done-drawing" class="btn btn-ghost" type="button" hidden>Ask Mira to look</button>
+        </div>
+      </section>
+
+      <aside class="side" aria-label="Score and guesses">
+        <div class="scores">
+          <div class="score"><span class="score-name">You</span><span class="score-val" id="score-you">0</span></div>
+          <div class="score"><span class="score-name">Mira</span><span class="score-val" id="score-mira">0</span></div>
+        </div>
+        <ol class="match match-live" id="scorecard" aria-label="Rounds"></ol>
+        <h2 class="side-title">Guesses this round</h2>
+        <ol class="feed" id="feed" aria-live="polite"></ol>
+        <form class="guess-form" id="guess-form" autocomplete="off">
+          <label class="sr-only" for="guess-input">Type a guess</label>
+          <input id="guess-input" maxlength="40" placeholder="Type a guess…" disabled />
+          <button class="btn btn-primary" type="submit" disabled id="guess-send">Guess</button>
+        </form>
+      </aside>
+
+      <div class="notice" id="notice" role="alert" hidden>
+        <div>
+          <strong id="notice-title"></strong>
+          <p id="notice-body"></p>
+        </div>
+        <div class="notice-actions" id="notice-actions"></div>
+      </div>
+    </main>
+
+    <!-- End of game -->
+    <main id="end" class="screen end" hidden aria-labelledby="end-title">
+      <div class="end-card">
+        <p class="eyebrow">Game over</p>
+        <h1 id="end-title">–</h1>
+        <div class="end-scores" id="end-scores"></div>
+        <ol class="recap" id="recap"></ol>
+        <div class="end-actions">
+          <button id="again" class="btn btn-primary btn-big" type="button">Play again</button>
+          <button id="leave" class="btn btn-ghost" type="button">I'm done</button>
+        </div>
+        <p class="muted" id="end-note"></p>
+      </div>
+    </main>
+
+    <!-- Another tab has the game -->
+    <div class="takeover" id="takeover" hidden role="dialog" aria-modal="true" aria-labelledby="takeover-title">
+      <div class="takeover-card">
+        <h2 id="takeover-title">This game is open in another tab</h2>
+        <p>Mira can only be in one place at a time. Keep playing there, or move the game here.</p>
+        <button id="take-here" class="btn btn-primary" type="button">Play here instead</button>
+      </div>
+    </div>
+
+    <footer class="foot">
+      <span>Mira is an AI and can make mistakes. Not for emergencies: in the US call 911, or call or text 988 for crisis support.</span>
+      <span class="build">build <code id="commit"></code></span>
+    </footer>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
