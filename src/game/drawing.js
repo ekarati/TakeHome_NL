@@ -12,12 +12,12 @@ export function createDrawing({ board, isLive, speed = 0.24 }) {
   let ctx = null;
   let chain = Promise.resolve();
 
-  async function fetchAdapt(c, { adjust, guesses }) {
+  async function fetchAdapt(c, { adjust, guesses, context = [] }) {
     try {
       const response = await fetch("/api/sketch", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ word: c.word, mode: "adapt", drawn: c.drawn.slice(-30), guesses, adjust }),
+        body: JSON.stringify({ word: c.word, mode: "adapt", drawn: [...context, ...c.drawn].slice(-36), guesses, adjust }),
         signal: AbortSignal.timeout(7000),
       });
       if (!response.ok) return null;
@@ -63,7 +63,7 @@ export function createDrawing({ board, isLive, speed = 0.24 }) {
      * Draw the next batch. Resolves only after the animation really finished.
      * @returns {{status: "completed"|"cancelled"|"rejected", adapted: boolean, partsLeft: number, finished: boolean}}
      */
-    next({ adjust = "", wrongGuesses = [] } = {}) {
+    next({ adjust = "", wrongGuesses = [], context = [], turn = false } = {}) {
       const c = ctx;
       if (!c) return Promise.resolve({ status: "rejected", adapted: false, partsLeft: 0, finished: true });
       const job = chain.then(async () => {
@@ -73,7 +73,14 @@ export function createDrawing({ board, isLive, speed = 0.24 }) {
           let part = null;
           let adapted = false;
           let pivoted = false;
-          if (canPivot(c, wrongGuesses)) {
+          if (turn) {
+            // A turn in a shared drawing: one new part that fits what both partners drew so far.
+            c.seenWrong = wrongGuesses.length;
+            part = await fetchAdapt(c, { adjust: adjust || "add the next most telling part so the whole picture reads as the word, fitting around the partner's strokes", guesses: wrongGuesses.slice(-5), context });
+            if (ctx !== c || !isLive(c.roundId)) return { status: "cancelled", adapted: false, partsLeft: 0, finished: true };
+            if (part) adapted = true;
+          }
+          if (!turn && canPivot(c, wrongGuesses)) {
             const fresh = await fetchPivot(c, wrongGuesses.slice(-6));
             if (ctx !== c || !isLive(c.roundId)) return { status: "cancelled", adapted: false, partsLeft: 0, finished: true };
             if (fresh) {
@@ -85,7 +92,7 @@ export function createDrawing({ board, isLive, speed = 0.24 }) {
             }
           }
           const newWrong = wrongGuesses.length > c.seenWrong;
-          const mayAdapt = !pivoted && c.adapted < MAX_ADAPT;
+          const mayAdapt = !turn && !pivoted && c.adapted < MAX_ADAPT;
           if (mayAdapt && (adjust || newWrong)) {
             c.seenWrong = wrongGuesses.length;
             part = await fetchAdapt(c, { adjust, guesses: wrongGuesses.slice(-5) });

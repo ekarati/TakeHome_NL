@@ -287,6 +287,13 @@ export function createCanvas({ canvas, pen, onChange }) {
     get version() { return version; },
     get isEmpty() { return strokes.length === 0; },
     get playerStrokeCount() { return strokes.filter((st) => st.by === "player").length; },
+    /** The player's strokes in the 0..100 sketch box, thinned, for the drawing model's context. */
+    playerStrokes(max = 30) {
+      return strokes.filter((st) => st.by === "player").slice(-max).map((st) => {
+        const step = Math.max(1, Math.ceil(st.points.length / 24));
+        return st.points.filter((_, i) => i % step === 0 || i === st.points.length - 1).map(([x, y]) => [Math.round(x * 100), Math.round(y * 100)]);
+      });
+    },
     get strokeCount() { return strokes.length; },
     /** A small JPEG of the canvas on white, for the persona's eyes and the recap. */
     snapshot(width = 640, quality = 0.72) {

@@ -55,6 +55,10 @@ export function createTools(ctx) {
         const strokes = ctx.board.strokeCount;
         const who = r.role === "human"
           ? `The player is drawing their secret word.${r.wrong.length ? ` Your wrong guesses so far: ${r.wrong.join(", ")}.` : ""}`
+          : r.role === "describe"
+          ? `The player is drawing from your step-by-step description of your secret word "${r.word}". Never say the word. Compare what they drew with what you asked for.`
+          : r.role === "together"
+          ? `This is your team's shared drawing of the secret word "${r.word}"; the rival is guessing it.`
           : "This is your own drawing of your secret word.";
         const text = `${who} Round ${ctx.game().index + 1} of ${ctx.game().rounds.length}, round_id ${r.id}, canvas revision ${ctx.board.version}, ${strokes} strokes, ${Math.max(0, Math.round((r.deadline - Date.now()) / 1000))} seconds left. ${changed ? "The canvas changed since you last looked." : "The canvas is unchanged since you last looked, so do not repeat an earlier guess."}`;
         if (ctx.board.isEmpty) return { output: `${text} The canvas is still empty.` };
@@ -77,6 +81,8 @@ export function createTools(ctx) {
       }
 
       case "draw_next_part": {
+        if (r?.role === "together") return { output: { done: false, message: "In a shared drawing the app adds your strokes for you when it is your turn. Just cheer the player on." } };
+        if (r?.role === "describe") return { output: { done: false, message: "In this mode the player draws from your description. Do not draw; describe the next step instead." } };
         if (!r || r.role !== "ai") return { output: { round_over: true, message: r ? "It's the player's turn to draw, not yours." : "The round is over. Stop drawing." } };
         const result = await ctx.drawing.next({ adjust: args.adjust, wrongGuesses: r.wrong });
         if (result.status === "cancelled" || result.status === "rejected" || !ctx.isCurrent(r)) return { output: { round_over: true, status: "cancelled", message: "The round is over. Stop drawing." } };
@@ -117,7 +123,7 @@ export function createTools(ctx) {
       }
 
       case "request_hint": {
-        if (!r || r.role !== "ai") return { output: { granted: false, message: "Hints only exist in the rounds where you draw." } };
+        if (!r || (r.role !== "ai" && r.role !== "describe")) return { output: { granted: false, message: "Hints only exist in the rounds where the player guesses." } };
         const res = ctx.hint(r);
         return { output: { ...res, ...meta(r) } };
       }

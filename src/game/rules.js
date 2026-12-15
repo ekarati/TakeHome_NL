@@ -9,11 +9,14 @@ export const QUICK_ROUNDS = 2;
 export const teamGoal = (game) => (game.rounds.length <= QUICK_ROUNDS ? 1 : 3);
 export const MODES = {
   versus: { id: "versus", label: "Versus Mira", blurb: "Challenge Mira in a drawing-and-guessing showdown." },
-  team: { id: "team", label: "Team up", blurb: "You and your host against a rival AI player." },
+  team: { id: "team", label: "Team up", blurb: "You and your teammate draw together; the rival guesses." },
+  describe: { id: "describe", label: "Describe it", blurb: "Your host describes a secret word step by step; you draw it, then guess." },
 };
 
 /** Four alternating rounds: the human draws first. */
-export function planRoles(count = FULL_ROUNDS) {
+export function planRoles(count = FULL_ROUNDS, mode = "versus") {
+  if (mode === "team") return Array(count).fill("together"); // player + teammate share one drawing, the rival guesses
+  if (mode === "describe") return Array(count).fill("describe"); // the persona describes, the player draws and guesses
   return ["human", "ai", "human", "ai"].slice(0, count);
 }
 
@@ -22,7 +25,7 @@ export function createGame(mode = "versus", id = Math.random().toString(36).slic
     id,
     mode: MODES[mode] ? mode : "versus",
     phase: "lobby", // lobby | warmup | between | round | paused | over
-    rounds: planRoles(rounds).map((role) => ({ role, word: null, aliases: [], result: null, thumb: null })),
+    rounds: planRoles(rounds, MODES[mode] ? mode : "versus").map((role) => ({ role, word: null, aliases: [], result: null, thumb: null })),
     index: -1,
     attempt: 0,
     scores: { you: 0, mira: 0 },
@@ -40,10 +43,12 @@ export function roundId(game, index = game.index, attempt = game.attempt) {
 /** Points for a correct guess. `streak` already includes the current solve. */
 export function scoreSolve(mode, { timeLeftRatio, hintsUsed = 0, streak = 1, leaked = false, solver }) {
   const ratio = Math.max(0, Math.min(1, timeLeftRatio));
-  if (mode === "team") {
+  if (mode === "team" || mode === "describe") {
+    if (leaked) return { team: 0, you: 0, mira: 0, rival: 0 };
     const bonus = Math.max(0, Math.floor(50 * ratio) - 10 * hintsUsed);
-    if (solver === "rival") return { team: 0, you: 0, mira: 0, rival: 100 + Math.floor(50 * ratio) };
-    return { team: 100 + bonus + (streak >= 2 ? 10 : 0), you: 0, mira: 0 };
+    const team = 100 + bonus + (streak >= 2 ? 10 : 0);
+    // In a shared drawing the rival is the guesser: her correct guess means the team's picture worked.
+    return { team, you: 0, mira: 0, rival: solver === "rival" ? 50 + Math.round(50 * ratio) : 0 };
   }
   if (leaked && solver === "ai") return { team: 0, you: 0, mira: 0 };
   const guesser = Math.max(20, 50 + Math.round(50 * ratio) - 15 * hintsUsed);
@@ -73,27 +78,24 @@ export function finalizeRound(game, id, outcome, now = Date.now()) {
     const points = scoreSolve(game.mode, { timeLeftRatio, hintsUsed: r.hintsUsed, streak, leaked: r.leaked, solver: outcome.solver });
     game.scores.you += points.you;
     game.scores.mira += points.mira;
-    if (outcome.solver === "rival") {
-      game.rival += points.rival ?? 0;
-      game.team.streak = 0;
-    } else {
-      game.team.score += points.team;
+    game.rival += points.rival ?? 0;
+    game.team.score += points.team;
+    if (points.team > 0) {
       game.team.solved += 1;
       game.team.streak = streak;
     }
     result = { kind: "solved", solver: outcome.solver, seconds: Math.round((at - r.startedAt) / 1000), points, leaked: r.leaked };
   } else {
-    if (game.mode === "team") game.team.streak = 0;
+    if (game.mode !== "versus") game.team.streak = 0;
     const kind = outcome.type === "solved" ? "timeout" : outcome.type;
-    result = { kind, solver: null, seconds: Math.round((now - r.startedAt) / 1000), points: { team: 0, you: 0, mira: 0 } };
+    result = { kind, solver: null, seconds: Math.round((now - r.startedAt) / 1000), points: { team: 0, you: 0, mira: 0, rival: 0 } };
   }
   entry.result = result;
   return result;
 }
 
 export function winner(game) {
-  if (game.mode === "team" && game.hasRival) return game.team.score > game.rival ? "team-win" : game.team.score < game.rival ? "rival-win" : "tie";
-  if (game.mode === "team") return game.team.solved >= teamGoal(game) ? "team-win" : "team-miss";
+  if (game.mode !== "versus") return game.team.solved >= teamGoal(game) ? "team-win" : "team-miss";
   const { you, mira } = game.scores;
   return you > mira ? "you" : you < mira ? "mira" : "tie";
 }

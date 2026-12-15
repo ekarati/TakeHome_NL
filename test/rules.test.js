@@ -52,12 +52,17 @@ test("team: timeout resets the streak", () => {
   assert.equal(g.team.streak, 0);
 });
 
-test("team with a rival: the rival's solve scores for the rival and breaks the streak", () => {
+test("team: the rival guessing the shared drawing scores for both sides", () => {
   const { g, startedAt } = live("team");
   g.hasRival = true;
-  g.team.streak = 2; g.team.score = 120;
   finalizeRound(g, "t:0:0", { type: "solved", solver: "rival", at: startedAt + 60_000 });
-  assert.equal(g.rival, 125); // 100 + floor(50 * 0.5)
-  assert.equal(g.team.streak, 0); assert.equal(g.team.score, 120); assert.equal(g.team.solved, 0);
-  assert.equal(winner(g), "rival-win");
+  assert.equal(g.team.score, 125); // 100 + floor(50 * 0.5)
+  assert.equal(g.rival, 75); // 50 + round(50 * 0.5)
+  assert.equal(g.team.solved, 1); assert.equal(g.team.streak, 1);
+});
+
+test("plans: team rounds are shared drawings, describe rounds are described", () => {
+  assert.deepEqual(createGame("team", "t", 2).rounds.map((r) => r.role), ["together", "together"]);
+  assert.deepEqual(createGame("describe", "t", 4).rounds.map((r) => r.role), ["describe", "describe", "describe", "describe"]);
+  assert.deepEqual(createGame("versus", "t", 2).rounds.map((r) => r.role), ["human", "ai"]);
 });
