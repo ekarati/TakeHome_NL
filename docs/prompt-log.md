@@ -1122,3 +1122,21 @@ I also raised the after-window time from about 20 to about 30 minutes, to cover 
 ### Prompt
 <ide_opened_file>The user opened the file /Users/ekarati/Developer/TakeHome_NL/DECISIONS.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
 Everything is commited? The zip is latest and ready?
+
+### Response (2026-12-15 01:29:43 CST, model: claude-opus-5-5)
+Yes. Everything is committed and pushed to GitHub, and the zip is up to date and ready: **/Users/ekarati/Developer/submission.zip**, at commit `9e649ad`. Upload it before **01:48:06**; it's 01:29 now.
+
+- **Git:** nothing is left uncommitted except `demo_vid.mp4`, the raw recording, which is left out on purpose. The submission uses the trimmed `demo.mp4`.
+- **Zip checks:**
+  - It has DECISIONS.md, DX.md, TRANSCRIPT.md, README.md, demo.mp4, both prompt logs (including your latest messages) and `.git`.
+  - Inside the zip, `git status` shows nothing uncommitted, so its history matches GitHub.
+  - Neither key appears in any file or in the git history.
+  - `.env`, `.env.local`, `.vercel` and `node_modules` aren't in it.
+
+The prompt-log hook adds each message you send to docs/prompt-log.md. This message is already in the zip, but if you send more, the copy in the zip won't have those. That's fine to leave as is.
+
+---
+## 2026-12-15 01:32:52 CST | model: claude-opus-5-5
+
+### Prompt
+I also want to add one more thing, if I had one week more time I'd also spend more time bug fixes and optimisation

@@ -41,6 +41,7 @@ No accounts, server-side storage, camera, or stored audio or transcripts. Histor
 ## What I would build with one more week
 - A proper benchmark of drawing models, comparing how recognisable their sketches are (per word, on a fixed word set) against cost and latency, instead of my quick by-eye comparison of Haiku, Sonnet and DeepSeek.
 - A real user study: 10 people playing all three modes, observed, to find where the flow confuses people and what makes the AI players fun.
+- More time on bug fixes and optimisation: the play-testers and I found bugs late in the window, and I would like time to hunt for the rest and to make each turn start faster (sketch requests and session start-up).
 - An LLM-assisted synonym judge whose verdict the app still owns.
 - A shared rate limit (KV).
 - Mobile touch tuning.
