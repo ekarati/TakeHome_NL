@@ -130,7 +130,7 @@ export function createCanvas({ canvas, pen, onChange }) {
   let hand = null; // one slight tilt/scale/shift per drawing, like a real hand
   function newHand() {
     const r = (a) => (Math.random() - 0.5) * 2 * a;
-    hand = { rot: r(0.1), scale: 1 + r(0.08), dx: r(0.03), dy: r(0.03) };
+    hand = { rot: r(0.05), scale: 1 + r(0.05), dx: r(0.02), dy: r(0.02) };
   }
   function humanize(points, seed) {
     const out = [];
@@ -142,18 +142,18 @@ export function createCanvas({ canvas, pen, onChange }) {
     }
     out.push(points[points.length - 1]);
     // Each stroke drifts as a whole, wobbles slowly and shakes a little.
-    const ox = (Math.random() - 0.5) * 0.02;
-    const oy = (Math.random() - 0.5) * 0.02;
+    const ox = (Math.random() - 0.5) * 0.008;
+    const oy = (Math.random() - 0.5) * 0.008;
     // The far end drifts away from where it should land, so loops never quite close.
-    const ex = (Math.random() - 0.5) * 0.03;
-    const ey = (Math.random() - 0.5) * 0.03;
+    const ex = (Math.random() - 0.5) * 0.012;
+    const ey = (Math.random() - 0.5) * 0.012;
     const n = out.length;
     return out.map(([x, y], i) => {
       const edge = Math.min(1, i / 4, (n - 1 - i) / 4); // ends wobble less, middles more
       const t = n > 1 ? i / (n - 1) : 0;
       return [
-        x + ox + ex * t * t + Math.sin(i * 0.11 + seed) * 0.011 * edge + (Math.random() - 0.5) * 0.003,
-        y + oy + ey * t * t + Math.cos(i * 0.09 + seed * 1.7) * 0.011 * edge + (Math.random() - 0.5) * 0.003,
+        x + ox + ex * t * t + Math.sin(i * 0.11 + seed) * 0.006 * edge + (Math.random() - 0.5) * 0.0015,
+        y + oy + ey * t * t + Math.cos(i * 0.09 + seed * 1.7) * 0.006 * edge + (Math.random() - 0.5) * 0.0015,
       ];
     });
   }

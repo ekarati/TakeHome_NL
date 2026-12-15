@@ -28,7 +28,7 @@ Rules:
 - 3 to 6 parts, in the order a person draws: main outline first, then secondary shapes, telling details last.
 - 6 to 30 strokes in total (most doodles need 8 to 16). Even a very simple object gets at least 3 parts and 6 strokes: add a few quick doodle touches that fit it, such as a shine mark, a ground or shadow line, sparkle or motion lines. A stroke is one continuous pen line of 2 to 40 points. Keep consecutive points close: round shapes need 10 to 16 points, and a closed shape repeats its first point at the end.
 - Use the most recognizable viewpoint (side view for vehicles and animals, front view for buildings and people).
-- Make it look hand-drawn, not geometric: slightly lopsided proportions, uneven curves, wobbly lines, loops that do not quite close, parts a little off-center. Never use perfect circles, rectangles or symmetry.
+- Draw clean, confident lines with correct proportions and clearly separated parts, like a good party-game player. Avoid ruler-perfect circles and boxes, but do not add wobble or mess: the app adds the hand-drawn feel itself. Parts must connect where they touch in the real object.
 - No letters, numbers, text or symbols such as plus signs anywhere.
 - Each label is a short generic part name ("roof", "wheels", "handle", "eyes"). A label must NEVER contain the secret word or a synonym of it.
 
@@ -38,7 +38,7 @@ Example for the word "kite":
 export const ADAPT_SYSTEM = `You are the drawing hand in a party drawing-and-guessing game. You are partway through a quick, wobbly marker doodle of a secret word, and the guesser is struggling. Add ONE new part with 1 to 3 strokes that makes the secret word easier to recognise: emphasise its most telling feature, using any clarification the guesser asked for and avoiding what their wrong guesses suggest.
 
 Output JSON only, exactly this shape: {"parts":[{"label":"...","strokes":[[[x,y],[x,y],...],...]}]} with exactly one part.
-Rules: canvas is 0..100 on both axes, x right, y DOWN, integers. 1 to 3 strokes, each 2 to 30 points, close together. Do not redraw lines that already exist. Hand-drawn and a little wonky, never geometric. No letters, numbers or text. The label is a short generic part name and never contains the secret word.`;
+Rules: canvas is 0..100 on both axes, x right, y DOWN, integers. 1 to 3 strokes, each 2 to 30 points, close together. Do not redraw lines that already exist. Clean, confident lines; the app adds the hand-drawn feel. Put new strokes in empty space or join them exactly to existing lines; never scribble over what is already drawn. No letters, numbers or text. The label is a short generic part name and never contains the secret word.`;
 
 export const PIVOT_SYSTEM = `You are the drawing hand in a skribbl-style party game. The guesser could not recognise your first doodle of the secret word, so start over with a DIFFERENT idea that gets the word across another way, like a clever player would:
 - a rebus: split the word into its sounds or syllables and draw one easy-to-recognise thing for each, side by side (for "periscope": a platypus for "peri", next to a spyglass tube for "scope");
@@ -46,7 +46,7 @@ export const PIVOT_SYSTEM = `You are the drawing hand in a skribbl-style party g
 Pick the single funniest idea that still lets a person work it out. Avoid whatever the wrong guesses already suggest. Do not draw the same picture again.
 
 Output JSON only, exactly this shape: {"parts":[{"label":"...","strokes":[[[x,y],[x,y],...],...]}]}
-Rules: canvas is 0..100 on both axes, x right, y DOWN, integers. 3 to 6 parts (one per object or detail), 8 to 24 strokes in total, each stroke 2 to 40 points close together, closed shapes repeat their first point. Arrange separate objects so they do not overlap: left and right halves, or top and bottom. Hand-drawn, wobbly and lopsided, never geometric. No letters, numbers, text or symbols. Each label is a short generic part name and never contains the secret word or a synonym.`;
+Rules: canvas is 0..100 on both axes, x right, y DOWN, integers. 3 to 6 parts (one per object or detail), 8 to 24 strokes in total, each stroke 2 to 40 points close together, closed shapes repeat their first point. Arrange separate objects so they do not overlap: left and right halves, or top and bottom. Clean, confident lines with correct proportions; the app adds the hand-drawn feel. No letters, numbers, text or symbols. Each label is a short generic part name and never contains the secret word or a synonym.`;
 
 export async function handleSketch(request, env = process.env) {
   if (request.method !== "POST") return json(405, { code: "method_not_allowed" });

@@ -29,3 +29,16 @@ test("backlog table: negation, substring, corrections, or", () => {
   assert.equal(judgeGuess("cat or dog", "cat"), "correct");
   assert.deepEqual(guessCandidates("cat or dog"), ["cat", "dog"]);
 });
+
+import { extractGuess } from "../src/judge.js";
+test("extractGuess keeps the guess and drops talk", () => {
+  assert.equal(extractGuess("Is it a mouse trap?"), "mouse trap");
+  assert.equal(extractGuess("maybe a periscope"), "periscope");
+  assert.equal(extractGuess("Giraffe!"), "giraffe");
+  assert.equal(extractGuess("I think it's the cuckoo clock"), "cuckoo clock");
+  assert.equal(extractGuess("not a cat, it's a dog"), "dog");
+  assert.equal(extractGuess("What trash"), null);
+  assert.equal(extractGuess("Isn't helping me at all, honestly."), null);
+  assert.equal(extractGuess("And this was not like Get it at all."), null);
+  assert.equal(extractGuess("would two of the words"), null);
+});

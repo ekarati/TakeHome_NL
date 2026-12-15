@@ -4,7 +4,7 @@
 // a few adaptive strokes from the server; planned parts are the fallback.
 import { normalizeSketch } from "../sketch-schema.js";
 
-const MAX_ADAPT = 5;
+const MAX_ADAPT = 3;
 const MAX_PIVOT = 2; // fresh, different pictures when guesses keep failing
 const PIVOT_AFTER = 3; // wrong guesses since the last picture
 

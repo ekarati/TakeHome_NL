@@ -425,3 +425,24 @@ The personas are unable to draw now.
 It says Sonia twice when I click on Sonia.
 When I click I'm done at results page, I'd like to be sent back to landing page.
 I'd like Talk to Mira about the game to not just be a button at the bottom, but a box on the side where she shows up when you click
+
+### Response (2026-12-14 21:38:44 CST, model: claude-opus-5-5)
+All four fixes are live at https://draw-me-something.vercel.app (build `19d8a7f`), pushed with no keys in the repo.
+
+- **Personas couldn't draw.** That was my bug from the last change: the new "start a different picture" code used a variable before declaring it, so every drawing call failed and Mira went silent. It's fixed, and I added 3 tests for the drawing logic so this can't slip through again (25 tests now pass). I reran a real game in the test browser and she drew a full sun, and the guess was judged correct.
+- **"Sonia" twice in the picker.** The name swap was also rewriting the picker itself. The picker is now left alone, so it shows Mira and Sonia correctly with either host selected.
+- **I'm done.** It now ends the call and takes you back to the landing page with a fresh game ready.
+- **Talk to Mira box.** The landing page has a box in the right column above the demo drawing: "Questions first? Mira can join right here…" with a **Talk to Mira** button. When you press it, her video appears in that box with captions and an **End chat** button. **Start the game** still carries the same call into the game. I checked opening the box, her welcome line and End chat; the hand-off into the game is the same code I verified last time.
+- **One more change:** the words Mira draws no longer include the old easy ones like sun or cat; she now only gets the hard list. The easy bundled sketches are used only if the online sketch service fails, for example when there's no OpenRouter key.
+
+Your screenshot of the end screen with every round "Not played" came from the drawing bug: the game ended with nothing drawn.
+
+Please give it one voice run (Talk to Mira, ask about rules, then Start). After that I'd like to freeze features and write `DECISIONS.md`, `DX.md`, the transcript and the zip. It's around 22:00, and delivery starts by 23:45.
+
+---
+## 2026-12-14 21:47:57 CST | model: claude-opus-5-5
+
+### Prompt
+For team up, I would like one persona and I to play against the other persona (depending on who I select)
+Also when the persona is drawing, whatever I say is noted as a guessed word. that should not be the case. Can we extract the actual word guessed (I think the persona understand what word i'm actually guessing).
+Also I know I wanted the persona to draw bad, but they draw a bit too bad? Just look at what they made for mouse trap.

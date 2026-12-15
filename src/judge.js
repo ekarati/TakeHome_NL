@@ -105,3 +105,28 @@ export function guessPoints(secondsLeft, roundSeconds) {
   return 50 + Math.round(50 * ratio);
 }
 export const DRAWER_BONUS = 30;
+
+const LEAD = /\b(?:is it|is that|it's|its|it is|that's|thats|that is|maybe|perhaps|i think it's|i think its|i think|i guess|i'd say|could it be|might be|how about|what about|my guess is|guess)\s+/;
+const ARTICLE = /^(?:a|an|the|some|like|uh|um|er)\s+/;
+const CHATTER = /\b(?:you|your|i'm|i am|me|my|this|not|isn't|doesn't|don't|can't|what|why|how|help|helping|honestly|really|very|again|draw|drawing|trash|words?)\b/;
+
+/**
+ * From something the player said while the persona draws, pulls out the
+ * guess itself ("is it a mouse trap?" -> "mouse trap"), or null when it is
+ * just talk ("this isn't helping me at all"). Only short phrases count.
+ */
+export function extractGuess(text) {
+  const candidates = guessCandidates(text);
+  if (!candidates.length) return null;
+  let t = ` ${candidates[candidates.length - 1]} `.replace(/\s+/g, " ");
+  const lead = t.match(LEAD);
+  if (lead) t = t.slice(lead.index + lead[0].length);
+  t = t.trim();
+  while (ARTICLE.test(t)) t = t.replace(ARTICLE, "");
+  t = t.replace(/\s+(?:maybe|perhaps|right|then|again)$/, "").trim();
+  const words = t.split(" ").filter(Boolean);
+  if (!words.length || words.length > 3) return null;
+  if (!lead && CHATTER.test(t)) return null;
+  if (lead && CHATTER.test(t) && words.length > 1) return null;
+  return t;
+}

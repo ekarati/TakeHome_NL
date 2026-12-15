@@ -7,7 +7,7 @@
 //   session.js   the Nuance call and its plain-language errors
 import { createCanvas } from "./canvas.js";
 import { createSession, explain, explainEnd, micProblem } from "./session.js";
-import { judgeGuess, mentionsWord, isGuess } from "./judge.js";
+import { judgeGuess, mentionsWord, isGuess, extractGuess } from "./judge.js";
 import { hostId, hostName } from "./host.js";
 import { PLAYER_WORDS, FALLBACK_WORDS, LIVE_WORDS, pick, aliasesFor } from "./words.js";
 import { normalizeSketch } from "./sketch-schema.js";
@@ -626,9 +626,11 @@ function onPlayerSpoke(text, event) {
     }
     return;
   }
-  if (!isGuess(text)) return; // chat, or a guess the player ruled out themselves
-  if (text.trim().split(/\s+/).length > 9 && judge(text, r) !== "correct") return; // long chatter is not a guess
-  const verdict = playerGuess(text, "voice");
+  // A correct answer anywhere in what they said counts; otherwise only the guess
+  // itself is recorded ("is it a mouse trap?" -> "mouse trap"), and talk is ignored.
+  const guess = judge(text, r) === "correct" ? text : extractGuess(text);
+  if (!guess) return;
+  const verdict = playerGuess(guess, "voice");
   if (event?.event_id) judgedEvents.set(event.event_id, verdict);
 }
 
