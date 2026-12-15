@@ -3,11 +3,13 @@ Passcode (if any): none
 
 # Decisions
 
+Repository: https://github.com/ekarati/TakeHome_NL (private; the full history is also in this zip's `.git`).
+
 Draw Me Something: a drawing-and-guessing game with an AI host on Nuance Live. Three modes: Versus (take turns drawing and guessing against Mira or Sonia), Team up (you and your host against the other persona, a second live session), and Describe it (one describes a secret word, the other draws and guesses).
 
 ## How the persona sees the canvas and how it draws, and why
 - **Seeing:** only through the `inspect_canvas` tool, whose result is a JPEG of the canvas (`input_image`) plus facts (strokes, time left, earlier wrong guesses). After the game, the same tool returns up to 4 finished drawings, the documented limit. Nothing streams. An attention controller (`src/game/attention.js`) decides when to ask her to look: after a pause or a real change, and never twice at the same picture. Why: it is the only channel the brief allows, and looking on purpose sounds natural ("a wobbly circle… an egg?") and keeps token use flat.
-- **Drawing:** I split the work. Nuance Live runs the personas (voice, face, conversation, tools), and a separate drawing model on OpenRouter produces the strokes. `draw_next_part` animates a stroke plan that this model returns as JSON. I tried Haiku, Sonnet and DeepSeek for it and settled on Sonnet 5.5 for plans, added parts and teammate turns, told to draw like a hurried party player. When the guesser is confused, the model chooses between adding a telling part or context (water and a fish for a walrus) and restarting with a different picture, such as a rebus. The persona never draws freehand, so a bad model reply cannot reach the canvas unchecked: every sketch is validated (`src/sketch-schema.js`). Without `OPENROUTER_API_KEY`, 16 bundled sketches are used instead.
+- **Drawing:** I split the work. Nuance Live runs the personas (voice, face, conversation, tools), and a separate drawing model on OpenRouter produces the strokes. `draw_next_part` animates a stroke plan that this model returns as JSON. I tried Haiku, Sonnet and DeepSeek for it and settled on Sonnet 5.5 for plans, added parts and teammate turns, told to draw like a hurried party player. When the guesser is confused, the model chooses between adding a telling part or context (water and a fish for a walrus) and restarting with a different picture, such as a rebus. The persona never draws freehand, so a bad model reply cannot reach the canvas unchecked: every sketch is validated (`src/sketch-schema.js`). In Describe it, when the player describes, the same model draws each step they say. Without `OPENROUTER_API_KEY`, 16 bundled sketches are used instead.
 - **Who decides:** the app owns the words and every verdict. The persona never receives the player's word, and the persona's own guesses go through `submit_guess` and are judged by the app (`src/judge.js`).
 
 ## Which parts of the API it leans on
@@ -36,14 +38,20 @@ Draw Me Something: a drawing-and-guessing game with an AI host on Nuance Live. T
 No accounts, server-side storage, camera, or stored audio or transcripts. History is the last 5 results in `localStorage`. I also built no global rate-limit store: the per-instance limiter is best effort, and the Nuance limits are the real ceiling.
 
 ## What I would build with one more week
-- An evaluation set for the sketch model (recognisability per word, judged against a fixed image set).
+- A proper benchmark of drawing models, comparing how recognisable their sketches are (per word, on a fixed word set) against cost and latency, instead of my quick by-eye comparison of Haiku, Sonnet and DeepSeek.
+- A real user study: 10 people playing all three modes, observed, to find where the flow confuses people and what makes the AI players fun.
 - An LLM-assisted synonym judge whose verdict the app still owns.
 - A shared rate limit (KV).
 - Mobile touch tuning.
 - Human-vs-human rooms with an AI host.
+- Switching host or rival without a page reload. A play-tester noticed that the page reloads when you switch; it works, but it is jarring. Names are relabelled once at load and each call is tied to its persona, so a smooth switch needs that rebinding reworked.
 
 ## One real mistake, and the check that caught it
-I always run a key scan before committing: `git grep --cached -F -e "$KEY" -e "$OR"`. Once my agent chained it after a test command with `&&`. The test grep failed, so the key variables were never set, and the scan ran with empty patterns. An empty pattern matches every file, and the output listed every tracked file. That looked alarming, and it was the clue: a real leak would list one or two files. Since then the agent checks that both keys are loaded before scanning (`[ ${#KEY} -gt 10 ]`), and an empty scan with the keys loaded is the pass condition. A second one: Team up rounds never fetched their sketch ahead, silently fell back to the bundled words, and served easy words like "cat". A player noticed, and the agent traced it while tuning timeouts.
+**The mistake (my agent's):** before every commit we scan the staged files for our two real API keys, to be sure neither is ever committed. Once, the agent ran this scan as part of one long chained command. An earlier step in the chain failed, so the step that loads the two keys never ran. The scan then searched for empty text, and empty text matches every file, so the scan reported every file in the repo.
+
+**The check that caught it:** the result itself. A real leak would flag one or two files, not all of them, so "everything matches" meant the scan was broken, not that we had leaked. The agent re-ran the steps separately, and the scan came back clean. Since then the scan first confirms that both keys actually loaded (each must be longer than 10 characters); only then does an empty result count as a pass.
+
+**A second, product one:** Team up rounds never fetched their AI sketch in advance. They quietly fell back to the bundled sketches, which also swapped in the bundled easy words ("cat", "star"). A play-tester noticed the words were too easy, and the agent traced the cause while tuning timeouts. The fix: fetch those sketches ahead too, and give shared-drawing rounds no planned sketch at all.
 
 ## Time spent and AI use
-About 5 h 45 min inside the window (start 19:18), plus the permitted preparation (docs study, hosting check) before it. I built it with Claude Code: Opus 5.5 for planning and complex tasks, Sonnet 5.5 for carrying out plans, and Astra 6.3 for the UI. The session is in `TRANSCRIPT.md`.
+About 5 h 50 min inside the six-hour window (start 19:18), plus the permitted preparation (docs study, hosting check) before it. After the window closed I spent about 15 minutes only on this file (the repository link, the mistake section, the one-more-week list and the known reload bug); the code is unchanged from the commit I first uploaded (`0825124`), and I redeployed the same code only so the footer shows the final commit's hash. I built it with Claude Code: Opus 5.5 for planning and complex tasks, Sonnet 5.5 for carrying out plans, and Astra 6.3 for the UI. The session is in `TRANSCRIPT.md`.

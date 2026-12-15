@@ -936,3 +936,121 @@ It's 00:53, about 25 minutes to the 01:18 deadline. If `demo.mp4` is ready, tell
 
 ### Prompt
 It's @demo_vid.mp4
+
+### Response (2026-12-15 01:08:54 CST, model: claude-opus-5-5)
+It's done and ready for you to upload. It's 01:09, about 9 minutes before the 01:18 deadline.
+
+- **Zip:** `/Users/ekarati/Developer/submission.zip`, 9.9 MB, well under 30 MB.
+  - **What's in it:** `demo.mp4`, `DECISIONS.md`, `DX.md`, `TRANSCRIPT.md`, `README.md`, the source and `.git` with full history.
+  - **What's not:** `.env`, `.env.local`, `.vercel`, `node_modules` and your original `demo_vid.mp4`.
+  - **Keys:** I unpacked it and searched every file and the full git history for both keys and found neither.
+- **Video:** your recording was 3:00.68, so I cut the last 0.7 s to bring it to 2:59.9 and compressed it from 36.6 MB to 3.9 MB, as `demo.mp4`. Nothing else was edited.
+- **Live site:** https://draw-me-something.vercel.app, with footer hash `0825124`. That matches the final commit in the zip, which is also pushed to GitHub.
+
+**Upload now:**
+1. Upload `submission.zip`.
+2. Paste `https://draw-me-something.vercel.app` into the Live link field.
+
+---
+## 2026-12-15 01:09:59 CST | model: claude-opus-5-5
+
+### Prompt
+You can upload again until 12/15/2026, 1:48:06 AM; the last upload inside the window is the one we read.
+
+### Response (2026-12-15 01:10:04 CST, model: claude-opus-5-5)
+That's useful, but I recommend not changing anything. The upload is complete and verified. The extra time to 01:48 is for uploading only; development has to stop at 01:18, and your project instructions say not to keep building during the upload-only period. A re-upload would only make sense if this one failed or was the wrong file. Then you'd re-upload the same `submission.zip` unchanged.
+
+**For the next 14 days:**
+- **Leave the live site on this build** (footer `0825124`) and don't redeploy. Reviewers check the live link against the commit you submitted.
+- **Keep both API keys active** until reviews are done. If the Nuance key or OpenRouter key is revoked or runs out of credit, the cold run will fail. OpenRouter is optional, since the game falls back to its bundled drawings, but the Nuance key is required.
+- **Your original `demo_vid.mp4`** is still in the project folder but isn't tracked by git. You can keep or delete it.
+
+---
+## 2026-12-15 01:10:17 CST | model: claude-opus-5-5
+
+### Prompt
+is everything commited to github?
+
+### Response (2026-12-15 01:10:23 CST, model: claude-opus-5-5)
+Yes, all the submitted work is on GitHub. `origin/main` is at `0825124`, the same commit as the zip and the live site, with no commits waiting to be pushed.
+
+Two local files aren't on GitHub, and that's fine:
+- **`docs/prompt-log.md`** has changes your prompt-logging hook added after the last commit, including these last few messages. The copy in the zip is newer than the one on GitHub, but the zip's git history and the live site both match GitHub.
+- **`demo_vid.mp4`** is your original 36 MB recording. It's deliberately not committed or zipped, because `demo.mp4` is the compressed copy that was submitted.
+
+I'd leave the prompt-log changes uncommitted. Committing them now would make GitHub one commit ahead of the zip you uploaded and the live site.
+
+---
+## 2026-12-15 01:15:46 CST | model: claude-opus-5-5
+
+### Prompt
+<ide_opened_file>The user opened the file /Users/ekarati/Developer/TakeHome_NL/DECISIONS.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
+Small bug, but the website refreshes when I switch between Mira or Sonia under both teammate and Rival. I want that fix in since we have time. (this is one of the bugs a friend found who playtested)
+
+I also want the github repository link added to the submission doc.
+
+I hope my prompt history (both @docs/prompt-log.md and @docs/prompt-log2.md ) is included in submission.
+
+Go through all my decisions and architecture to ensure the decisions md has it noted down correctly.
+
+Also check the one real mistake section, ensure its explained so its easier to understand.
+
+Personally if I had more time I would benchmark different LLM models for drawing to compare performance against cost, and I would want to do a proper user stufy with 10 people playing all modes.
+
+### Response (2026-12-15 01:16:08 CST, model: claude-opus-5-5)
+Your prompt history is already in the submission. Both `docs/prompt-log.md` and `docs/prompt-log2.md` are tracked in git and inside the uploaded zip.
+
+**I recommend not making the other changes.** It's 01:16 and the six-hour window ends at 01:18. The brief says "Time budget: 6 hours from when you pressed start on the brief page, deploy included", and the time after 01:18 is for uploading only. The Mira/Sonia reload fix would need a code change, tests and a redeploy, which can't fit in two minutes. Done after 01:18, it would also mean:
+- **The work would be outside the time budget,** which the brief treats as part of the assessment.
+- **The live site would stop matching your submission:** it would no longer show the commit you handed in, which the brief requires.
+
+The same goes for the documentation changes, since the window includes documentation and packaging.
+
+Notes for each request:
+- **Reload when switching Mira/Sonia:** it's a known small bug, a full page reload by design. It isn't in DECISIONS.md, but it's a fair thing to mention if they ask.
+- **GitHub link:** the repo is private, so reviewers couldn't open it anyway. The full git history is already in the zip as `.git`, which is what the brief asks for.
+- **One more week:** DECISIONS.md already lists "an evaluation set for the sketch model". Your benchmarking of models for quality against cost and a 10-person user study across all modes go beyond that. They'd be good to bring up in a follow-up conversation.
+- **Checking the decisions and the mistake explanation:** I can review them and tell you what I'd change, without editing the submitted files. It would only be for your notes or a follow-up conversation.
+
+Your submission is complete: the zip has been uploaded, the live link matches its commit, and both prompt logs are in it.
+
+---
+## 2026-12-15 01:16:59 CST | model: claude-opus-5-5
+
+### Prompt
+Zip up the deliverables named in the brief and upload them here. Deadline 12/15/2026, 1:18:06 AM; uploads are still accepted until 12/15/2026, 1:48:06 AM.
+
+Last upload received 12/15/2026, 1:09:44 AM. You can upload again; the last one inside the window counts.
+
+### Response (2026-12-15 01:17:06 CST, model: claude-opus-5-5)
+The upload received at 1:09:44 AM is complete and current, so there's nothing to re-upload. I can't upload files to the form myself; you do that in your browser. You don't need to here.
+
+- **The zip hasn't changed:** `/Users/ekarati/Developer/submission.zip` was last written at 01:08:46, before your 1:09:44 upload. It's 9.9 MB.
+- **It holds every deliverable the brief names:**
+  - `DECISIONS.md`, with the live link on line 1;
+  - `DX.md` and `TRANSCRIPT.md`;
+  - `demo.mp4` (2:59.9);
+  - the source with `.git` and full history, plus both prompt logs.
+- **Your repo hasn't changed:** it's still at commit `0825124`, the same commit the live site shows in its footer.
+
+Only re-upload if the form reports that the earlier upload failed. If it does, upload the same file again, before 1:48:06 AM.
+
+---
+## 2026-12-15 01:17:39 CST | model: claude-opus-5-5
+
+### Prompt
+I would like these changes made so I can upload:
+
+<pasted_content id="009f">
+Small bug, but the website refreshes when I switch between Mira or Sonia under both teammate and Rival. I want that fix in since we have time. (this is one of the bugs a friend found who playtested)
+
+I also want the github repository link added to the submission doc.
+
+I hope my prompt history (both @docs/prompt-log.md and @docs/prompt-log2.md ) is included in submission.
+
+Go through all my decisions and architecture to ensure the decisions md has it noted down correctly.
+
+Also check the one real mistake section, ensure its explained so its easier to understand.
+
+Personally if I had more time I would benchmark different LLM models for drawing to compare performance against cost, and I would want to do a proper user stufy with 10 people playing all modes.
+</pasted_content id="009f">
