@@ -63,6 +63,6 @@ test("team: the rival guessing the shared drawing scores for both sides", () => 
 
 test("plans: team rounds are shared drawings, describe rounds are described", () => {
   assert.deepEqual(createGame("team", "t", 2).rounds.map((r) => r.role), ["together", "together"]);
-  assert.deepEqual(createGame("describe", "t", 4).rounds.map((r) => r.role), ["describe", "describe", "describe", "describe"]);
+  assert.deepEqual(createGame("describe", "t", 4).rounds.map((r) => r.role), ["describe", "instruct", "describe", "instruct"]);
   assert.deepEqual(createGame("versus", "t", 2).rounds.map((r) => r.role), ["human", "ai"]);
 });

@@ -16,7 +16,7 @@ export const MODES = {
 /** Four alternating rounds: the human draws first. */
 export function planRoles(count = FULL_ROUNDS, mode = "versus") {
   if (mode === "team") return Array(count).fill("together"); // player + teammate share one drawing, the rival guesses
-  if (mode === "describe") return Array(count).fill("describe"); // the persona describes, the player draws and guesses
+  if (mode === "describe") return ["describe", "instruct", "describe", "instruct"].slice(0, count); // take turns describing: persona describes / player draws, then player describes / persona draws
   return ["human", "ai", "human", "ai"].slice(0, count);
 }
 

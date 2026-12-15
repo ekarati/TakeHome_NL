@@ -47,3 +47,25 @@ test("after enough wrong guesses it starts a different picture", async () => {
     fetchMock.mock.restore();
   }
 });
+
+test("follow draws the player's described step without the word, and reports a failed step", async () => {
+  const board = fakeBoard();
+  const sent = [];
+  const fetchMock = mock.method(globalThis, "fetch", async (_url, init) => {
+    const body = JSON.parse(init.body);
+    sent.push(body);
+    if (body.adjust === "hello") return new Response(JSON.stringify({ code: "sketch_invalid" }), { status: 502 });
+    return new Response(JSON.stringify({ sketch: { parts: [{ label: "circle", strokes: [[[40, 40], [60, 60]]] }] } }), { status: 200 });
+  });
+  try {
+    const d = createDrawing({ board, isLive: () => true });
+    d.begin("r2", "", { parts: [] });
+    assert.equal((await d.follow("draw a big circle")).status, "completed");
+    assert.equal((await d.follow("hello")).status, "failed");
+    assert.deepEqual(board.drawn, ["circle"]);
+    assert.equal(sent[0].mode, "follow");
+    assert.equal(sent[0].word, undefined);
+  } finally {
+    fetchMock.mock.restore();
+  }
+});

@@ -53,7 +53,9 @@ export function createTools(ctx) {
         const { changed } = ctx.attention.markInspected();
         ctx.noteInspected();
         const strokes = ctx.board.strokeCount;
-        const who = r.role === "human"
+        const who = r.role === "instruct"
+          ? `The player is describing their secret word to you step by step and you draw what they say.${r.wrong.length ? ` Your wrong guesses so far: ${r.wrong.join(", ")}.` : ""}`
+          : r.role === "human"
           ? `The player is drawing their secret word.${r.wrong.length ? ` Your wrong guesses so far: ${r.wrong.join(", ")}.` : ""}`
           : r.role === "describe"
           ? `The player is drawing from your step-by-step description of your secret word "${r.word}". Never say the word. Compare what they drew with what you asked for.`
@@ -66,7 +68,7 @@ export function createTools(ctx) {
       }
 
       case "submit_guess": {
-        if (!r || r.role !== "human") return { output: { verdict: "not_counted", message: r ? "It's your turn to draw, not to guess." : "No guessing round is running right now." } };
+        if (!r || (r.role !== "human" && r.role !== "instruct")) return { output: { verdict: "not_counted", message: r ? "It's your turn to draw, not to guess." : "No guessing round is running right now." } };
         if (r.holding) return { output: { verdict: "held", message: "The player asked you to wait. Do not guess until they say you can.", ...meta(r) } };
         const verdict = ctx.judge(args.guess, r);
         if (verdict !== "correct" && r.wrong.some((w) => w.toLowerCase() === args.guess.toLowerCase())) {
@@ -82,6 +84,14 @@ export function createTools(ctx) {
 
       case "draw_next_part": {
         if (r?.role === "together") return { output: { done: false, message: "In a shared drawing the app adds your strokes for you when it is your turn. Just cheer the player on." } };
+        if (r?.role === "instruct") {
+          const instruction = String(args.adjust ?? "").trim();
+          if (!instruction) return { output: { done: false, message: "Put the player's latest drawing instruction in adjust, in their words." } };
+          const res = await ctx.drawing.follow(instruction);
+          if (res.status === "cancelled" || res.status === "rejected" || !ctx.isCurrent(r)) return { output: { round_over: true, message: "The round is over. Stop drawing." } };
+          ctx.noteDrew();
+          return { output: { status: res.status, message: res.status === "completed" ? "Drawn as they described. Say a few words, and send a guess with submit_guess if you have an idea; otherwise ask for the next step." : "That step could not be drawn. Ask the player to describe it with simple shapes and positions.", ...meta(r) } };
+        }
         if (r?.role === "describe") return { output: { done: false, message: "In this mode the player draws from your description. Do not draw; describe the next step instead." } };
         if (!r || r.role !== "ai") return { output: { round_over: true, message: r ? "It's the player's turn to draw, not yours." : "The round is over. Stop drawing." } };
         const result = await ctx.drawing.next({ adjust: args.adjust, wrongGuesses: r.wrong });
@@ -111,7 +121,7 @@ export function createTools(ctx) {
           mode: g.mode,
           round: g.index + 1,
           of: 4,
-          you_are: r.role === "human" ? "guessing the player's drawing" : "drawing your own secret word",
+          you_are: r.role === "human" ? "guessing the player's drawing" : r.role === "instruct" ? "drawing what the player describes, then guessing" : r.role === "describe" ? "describing your secret word for the player to draw" : "drawing your own secret word",
           ...meta(r),
           your_wrong_guesses: r.role === "human" ? r.wrong : undefined,
           player_wrong_guesses: r.role === "ai" ? r.wrong : undefined,

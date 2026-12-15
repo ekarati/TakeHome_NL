@@ -308,9 +308,9 @@ function onPersonaReady() {
   if (call.micMuted || !call.micAllowed) session.conversation?.user.muteAudio().catch(() => {});
   sfx("start");
   const framing = game.mode === "describe"
-    ? "This is a Describe it game: in every round you know a secret word and guide the player to draw it step by step without naming it; then they guess. Be warm, clear and encouraging."
+    ? "This is a Describe it game: you and the player take turns describing. In your rounds you know a secret word and guide the player to draw it step by step without naming it, then they guess. In their rounds they describe their secret word and you draw what they say with draw_next_part, then guess with submit_guess. Be warm, clear and encouraging."
     : game.mode === "team"
-    ? (game.hasRival || rivalState.wanted ? `This is a team game: you and the player draw each word together, taking turns on one picture, and ${RIVAL_PLAIN}, the rival AI player, tries to guess it. You cannot hear the rival. Encourage, plan and celebrate together.` : `This is a team game: you and the player are partners against the clock. They need to solve ${teamGoal(game)} of the ${game.rounds.length} words together. Encourage, plan and celebrate together.`)
+    ? (game.hasRival || rivalState.wanted ? `This is a team game: you and the player draw each word together, taking turns on one picture, and ${RIVAL_PLAIN}, the rival AI player, tries to guess it. The player always draws first in each round and the app adds your strokes when it is your turn, so never say you will start or go first. You cannot hear the rival. Encourage, plan and celebrate together.` : `This is a team game: you and the player are partners against the clock. They need to solve ${teamGoal(game)} of the ${game.rounds.length} words together. Encourage, plan and celebrate together.`)
     : "This is a versus game: you and the player are friendly rivals and the highest score wins. Tease gently and celebrate good play.";
   if (game.phase === "lobby") {
     if (lobbyWith === "host") lobbyWelcome();
@@ -324,7 +324,7 @@ function onPersonaReady() {
     setTimeout(() => t === transition && game.phase === "warmup" && nextRound(), 2800);
   } else if (game.phase === "warmup") {
     session.append("thinking", framing);
-    session.send({ type: "response.create", response: { instructions: `Greet the player in one short, warm sentence: you are Mira, their AI host. Then say, in a few words, ${{ team: `that you two are a team drawing together and ${RIVAL_PLAIN} will guess`, describe: "that you will describe secret words for them to draw and guess", versus: "that you two are going head to head and round one is starting: they draw, you guess" }[game.mode]}.` } });
+    session.send({ type: "response.create", response: { instructions: `Greet the player in one short, warm sentence: you are Mira, their AI host. Then say, in a few words, ${{ team: `that you two are a team: in every round the player starts the drawing and you add to it, taking turns, and ${RIVAL_PLAIN} will guess`, describe: "that you take turns describing secret words without naming them: first you describe and they draw and guess, then they describe and you draw and guess", versus: "that you two are going head to head and round one is starting: they draw, you guess" }[game.mode]}.` } });
     const t = transition;
     setTimeout(() => t === transition && game.phase === "warmup" && nextRound(), 2800);
   } else if (game.phase === "paused") {
@@ -520,6 +520,9 @@ async function startRound(index, { restart = false } = {}) {
   prepareSketch(game.rounds[index + 2]);
   await wait(reducedMotion ? 1000 : 2200);
   if (t !== transition) return;
+  // The clock only starts once the host has finished talking (her greeting, or her reaction to the last round).
+  await whenHostQuiet(1200);
+  if (t !== transition) return;
   el.interstitial.hidden = true;
 
   board.clear();
@@ -547,8 +550,14 @@ async function startRound(index, { restart = false } = {}) {
     setGuessing(false);
     drawing.begin(r.id, r.word, sketch);
     r.turn = "you";
-    banner(`Draw it together: add a few strokes, pause, and Mira adds the next bit. ${RIVAL} guesses.`, "info", 6000);
-    session.append("instructions", `Round ${index + 1} of ${game.rounds.length}: a shared drawing. Your team's secret word is "${r.word}". You and the player take turns adding to one drawing so that ${RIVAL_PLAIN}, the rival, guesses it as fast as possible. The rival cannot hear you, but never say the word anyway. The app adds your strokes for you when it is your turn and tells you; then say a few words, like "your turn", without describing the picture. Cheer the player on now in one short sentence.`);
+    turnBanner(r);
+    session.append("instructions", `Round ${index + 1} of ${game.rounds.length}: a shared drawing. Your team's secret word is "${r.word}". You and the player take turns adding to one drawing so that ${RIVAL_PLAIN}, the rival, guesses it as fast as possible. The player starts: tell them in one short sentence that it's their turn to start the drawing. Never say you will start. The rival cannot hear you, but never say the word anyway. The app adds your strokes for you when it is your turn and tells you; then say a few words, like "your turn", without describing the picture.`);
+  } else if (role === "instruct") {
+    showSecretWord(r.word);
+    setGuessing(false);
+    drawing.begin(r.id, "", { parts: [] });
+    banner("Your turn to describe: tell Mira what to draw, one step at a time, without saying the word. She guesses when she knows.", "info", 8000);
+    session.append("instructions", `Round ${index + 1} of ${game.rounds.length}: the player describes. They have a secret word you do not know and will tell you what to draw step by step. Each time they give a drawing step, call draw_next_part with that step in adjust, in their words (shapes, sizes, positions). After each step, say a few words and, when you have an idea, send a guess with submit_guess. Never draw anything they did not ask for. Ask them for the first step now in one short sentence.`);
   } else if (role === "describe") {
     board.setEnabled(true);
     showBlanks(r);
@@ -596,6 +605,17 @@ function tick() {
   } else if (r.role === "together") {
     const decision = r.turn === "you" && attention.decide({ speaking: call.personaSpeaking || call.userSpeaking, held: false });
     if (decision && board.hasPlayerInk) teammateTurn(r);
+  } else if (r.role === "instruct") {
+    // Guarantee: if Mira does not draw a step the player described, the app draws it for her.
+    const step = r.lastInstr;
+    if (step && !step.handled && !drawing.busy && r.lastDrawAt < step.at && now - step.at > 6000) {
+      step.handled = true;
+      drawing.follow(step.text).then((res) => {
+        if (res.status !== "completed" || game.round !== r) return;
+        r.lastDrawAt = Date.now();
+        session.append("thinking", `The app drew the player's step for you: "${step.text}". Guess with submit_guess when you have an idea, or ask for the next step.`);
+      });
+    }
   } else if (r.role === "describe") {
     const decision = attention.decide({ speaking: call.personaSpeaking || call.userSpeaking, held: false });
     if (decision) nudgeDescribe(decision);
@@ -626,18 +646,24 @@ function autoHint(r, left) {
   if (r.autoHints.length < Math.min(wanted, letters > 3 ? 2 : 1)) { revealLetter(r, r.autoHints); showBlanks(r); }
 }
 
+/** A turn banner that stays up, so it is always clear whose turn it is in a shared drawing. */
+function turnBanner(r) {
+  if (r.turn === "mira") banner("Mira's turn: she's adding to the drawing…", "info");
+  else banner(board.hasPlayerInk ? "Your turn: add a few strokes, then pause and Mira adds the next bit." : `Your turn: you start the drawing. Add a few strokes, then pause and Mira adds the next bit. ${RIVAL} guesses.`, "info");
+}
+
 /** Shared drawing: the player paused, so the teammate adds a part that fits both partners' strokes. */
 async function teammateTurn(r) {
   attention.markNudged();
   attention.markInspected();
   r.turn = "mira";
   board.setEnabled(false);
-  banner("Mira's turn…", "info", 2500);
+  turnBanner(r);
   const res = await drawing.next({ wrongGuesses: r.wrong, context: board.playerStrokes(), turn: true });
   if (game.round !== r || r.final) return;
   r.turn = "you";
   board.setEnabled(true);
-  banner("Your turn: add a few strokes, then pause.", "info", 3000);
+  turnBanner(r);
   if (res.status === "completed") {
     r.lastDrawAt = Date.now();
     session.append("instructions", "You just added a part to the shared drawing. Tell the player it's their turn in a few playful words, without naming or describing anything.");
@@ -691,7 +717,8 @@ function onPlayerSpoke(text, event) {
   const r = game.round;
   if (!text.trim() || !live(r)) return;
   if (event?.replaces_event_id && judgedEvents.get(event.replaces_event_id) === "correct") return;
-  if (r.role === "human" || r.role === "together") {
+  if (r.role === "instruct") r.lastInstr = { text: text.trim().slice(0, 200), at: Date.now() };
+  if (r.role === "human" || r.role === "together" || r.role === "instruct") {
     if (!r.leaked && mentionsWord(text, r.word, r.aliases)) {
       r.leaked = true;
       banner("You said your word out loud! Mira heard it, so her guess won't score this round.", "warn", 6000);
@@ -746,6 +773,21 @@ function afterPersonaSpeech(minMs = 1600, maxMs = 7000) {
   });
 }
 
+/** Waits until a speaker has said her piece: she starts talking (within 4 s) and then stays quiet for a moment. */
+function afterSpeech(isSpeaking, isLive, maxMs = 20_000) {
+  return new Promise((resolve) => {
+    const start = Date.now();
+    let spoke = false;
+    let quietSince = 0;
+    const poll = setInterval(() => {
+      const t = Date.now() - start;
+      if (isSpeaking()) { spoke = true; quietSince = 0; } else if (!quietSince) quietSince = Date.now();
+      const done = spoke ? Date.now() - quietSince >= 700 && quietSince : t >= 4000;
+      if (done || t >= maxMs || !isLive()) { clearInterval(poll); resolve(); }
+    }, 120);
+  });
+}
+
 /** A correct guess. The solve time is frozen now; Mira's is only shown once she has finished saying it. */
 function solve(r, solver, text, via) {
   if (!live(r)) return;
@@ -758,8 +800,12 @@ function solve(r, solver, text, via) {
     return endRound(r, { type: "solved", solver, at });
   }
   if (solver === "rival") {
-    recordGuess(r, "rival", text, "correct", via);
-    return endRound(r, { type: "solved", solver, at });
+    afterSpeech(() => rivalState.speaking, () => rival.live).then(() => {
+      if (game.round !== r || r.final) return;
+      recordGuess(r, "rival", text, "correct", via);
+      endRound(r, { type: "solved", solver, at });
+    });
+    return;
   }
   afterPersonaSpeech().then(() => {
     if (game.round !== r || r.final) return;
@@ -1061,7 +1107,7 @@ function renderScores() {
     li.dataset.state = round.result ? (round.result.kind === "solved" ? "won" : "missed") : i === game.index && game.phase !== "warmup" ? "now" : "next";
     li.append(
       Object.assign(document.createElement("span"), { className: "match-n", textContent: `Round ${i + 1}` }),
-      Object.assign(document.createElement("strong"), { textContent: { human: "You draw", ai: "Mira draws", together: "Draw together", describe: "Mira describes" }[round.role] }),
+      Object.assign(document.createElement("strong"), { textContent: { human: "You draw", ai: "Mira draws", together: "Draw together", describe: "Mira describes", instruct: "You describe" }[round.role] }),
       Object.assign(document.createElement("span"), { className: "match-result", textContent: resultText(round) || (li.dataset.state === "now" ? "Now" : "") }),
     );
     return li;
@@ -1077,7 +1123,7 @@ function recapItem(round, i) {
   const meta = document.createElement("div");
   const r = round.result;
   meta.append(
-    Object.assign(document.createElement("span"), { className: "match-n", textContent: `Round ${i + 1} · ${{ human: "you drew", ai: "Mira drew", together: "drawn together", describe: "Mira described" }[round.role]}` }),
+    Object.assign(document.createElement("span"), { className: "match-n", textContent: `Round ${i + 1} · ${{ human: "you drew", ai: "Mira drew", together: "drawn together", describe: "Mira described", instruct: "you described" }[round.role]}` }),
     Object.assign(document.createElement("strong"), { textContent: r ? round.word : "Not played" }),
     Object.assign(document.createElement("span"), { className: "muted", textContent: !r ? "" : r.kind === "solved" ? `${r.solver === "human" ? "You" : "Mira"} guessed it in ${r.seconds}s` : r.kind === "gave_up" ? "Skipped" : "Nobody guessed it" }),
   );
@@ -1246,6 +1292,7 @@ function syncLengthCard() {
   const label = {
     human: ["You draw", "Mira guesses", "you"], ai: ["Mira draws", "you guess", "mira"],
     together: ["Draw together", `${RIVAL} guesses`, "you"], describe: ["Mira describes", "you draw, then guess", "mira"],
+    instruct: ["You describe", "Mira draws, then guesses", "you"],
   };
   $("match").replaceChildren(...planRoles(prefs.rounds, prefs.mode).map((role, i) => {
     const [head, sub, who] = label[role];
@@ -1257,7 +1304,7 @@ function syncLengthCard() {
   $("rules-text").textContent = {
     versus: "Each round lasts up to two minutes, and the words are tricky. When you draw, only you see the secret word. When Mira draws, say your guesses out loud or type them. Faster guesses score more, and the game, not Mira, decides whether a guess is right.",
     team: `You and Mira take turns adding strokes to one drawing of a secret word you both know. ${RIVAL} tries to guess it; the faster she gets it, the more your team scores. Each round lasts up to two minutes.`,
-    describe: "Mira knows a secret word and tells you what to draw, one step at a time, without naming it. She checks your drawing and corrects you. Guess what you drew, out loud or by typing. Each round lasts up to two minutes.",
+    describe: "You take turns describing. When Mira describes, she tells you what to draw one step at a time without naming her secret word, checks your drawing, and you guess what it is. When you describe, you tell her what to draw without naming yours, and she guesses. Each round lasts up to two minutes.",
   }[prefs.mode];
 }
 for (const input of document.querySelectorAll('input[name="mode"]')) {
@@ -1399,18 +1446,20 @@ function teamWithRival() { return game.mode === "team" && (game.hasRival || riva
 function roleLine(role) {
   if (role === "together") return `You and Mira draw together · ${RIVAL} (rival) guesses`;
   if (role === "describe") return "Mira describes · you draw, then guess";
+  if (role === "instruct") return "You describe · Mira draws, then guesses";
   if (game.mode === "team") return role === "human" ? "You draw · Mira, your teammate, guesses" : "Mira, your teammate, draws · you guess";
   return role === "human" ? "You draw · Mira guesses" : "Mira draws · you guess";
 }
 function roleSub(role) {
   if (role === "together") return `Take turns with Mira on one drawing. The faster ${RIVAL} guesses it, the more you score.`;
   if (role === "describe") return "Mira knows the word and tells you what to draw. Guess it when you think you know.";
+  if (role === "instruct") return "You know the word. Tell Mira what to draw, step by step, without saying it.";
   return role === "human" ? "Your turn to draw. Mira will guess." : "Mira draws. Say or type your guesses.";
 }
 /** Lobby wording follows the chosen mode, so it is always clear who is with you and who is against you. */
 function syncModeWording() {
   const team = prefs.mode === "team";
-  $("hosts-legend").textContent = team ? "Who is your teammate?" : prefs.mode === "describe" ? "Who describes the word?" : "Who do you play against?";
+  $("hosts-legend").textContent = team ? "Who is your teammate?" : prefs.mode === "describe" ? "Who do you play with?" : "Who do you play against?";
   $("rivals").hidden = !team;
   syncLengthCard();
 }
@@ -1440,7 +1489,7 @@ function lobbyFacts(me) {
   const other = me === hostName ? RIVAL_PLAIN : hostName;
   const mode = { versus: `Versus: the player plays against ${hostName}; they take turns drawing and guessing and the highest score wins.`,
     team: `Team up: the player and ${hostName} are a team against ${RIVAL_PLAIN}, the rival. In each round the player and ${hostName} take turns adding strokes to one shared drawing of a secret word, and ${RIVAL_PLAIN} tries to guess it. The faster the rival guesses, the more the team scores, and the rival scores too.`,
-    describe: `Describe it: ${hostName} has a secret word and tells the player, step by step, what to draw without naming it. ${hostName} looks at the canvas and corrects them. At the end the player guesses what they have drawn.` }[prefs.mode];
+    describe: `Describe it: the player and ${hostName} take turns describing. In ${hostName}'s rounds she has a secret word and tells the player, step by step, what to draw without naming it, checks the canvas and corrects them, and the player guesses. In the player's rounds they describe their secret word and ${hostName} draws what they say and guesses.` }[prefs.mode];
   return [
     `You are ${me}. The player is on the start screen and has not started a game yet. Here you only welcome them, explain how the game works and answer questions about it.`,
     `Facts you may state. There are two AI players, ${hostName} and ${other}; the player picks who they play with. There are three modes. ${mode} They have picked this mode now; the others are Versus, Team up and Describe it.`,

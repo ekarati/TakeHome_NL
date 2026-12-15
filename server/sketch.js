@@ -40,6 +40,10 @@ export const ADAPT_SYSTEM = `You are the drawing hand in a party drawing-and-gue
 Output JSON only, exactly this shape: {"parts":[{"label":"...","strokes":[[[x,y],[x,y],...],...]}]} with exactly one part.
 Rules: canvas is 0..100 on both axes, x right, y DOWN, integers. 1 to 3 strokes, each 2 to 30 points, close together. Do not redraw lines that already exist. Clean, confident lines; the app adds the hand-drawn feel. Put new strokes in empty space or join them exactly to existing lines; never scribble over what is already drawn. No letters, numbers or text. The label is a short generic part name and never contains the secret word.`;
 
+export const FOLLOW_SYSTEM = `You are the drawing hand in a party game. A player is describing a secret object to you one step at a time without naming it, and you draw exactly what each instruction says, like a person with a marker: simple shapes, the size and position they asked for, placed relative to what is already drawn. Do not guess the object and do not add anything they did not ask for. If the instruction is not a drawing step, draw nothing.
+
+Return ONLY JSON: {"parts":[{"label":"...","strokes":[[[x,y],...],...]}]} with one part of 1 to 5 strokes, or {"parts":[]} for no drawing. Canvas is 0..100 on both axes, x right, y DOWN, integers; "the middle" is around 50,50, "big" spans about 40 units. Each stroke 2 to 40 points close together; closed shapes repeat their first point. Clean, confident lines; the app adds the hand-drawn feel. No letters, numbers or text. The label is a short generic shape name.`;
+
 export const PIVOT_SYSTEM = `You are the drawing hand in a skribbl-style party game. The guesser could not recognise your first doodle of the secret word, so start over with a DIFFERENT idea that gets the word across another way, like a clever player would:
 - a rebus: split the word into its sounds or syllables and draw one easy-to-recognise thing for each, side by side (for "periscope": a platypus for "peri", next to a spyglass tube for "scope");
 - or the thing in use, or the scene around it, or something strongly associated with it.
@@ -62,11 +66,13 @@ export async function handleSketch(request, env = process.env) {
   } catch {
     /* validated below */
   }
-  if (!WORD.test(word)) return json(400, { code: "bad_word" });
-  const adapt = body.mode === "adapt";
+  const follow = body.mode === "follow"; // draws the player's instruction; the persona does not know the word
+  if (follow) word = "";
+  else if (!WORD.test(word)) return json(400, { code: "bad_word" });
+  const adapt = body.mode === "adapt" || follow;
   const pivot = body.mode === "pivot";
   const guesses = Array.isArray(body.guesses) ? body.guesses.slice(0, 6).map((g) => String(g).replace(/[^\w '-]/g, "").slice(0, 30)) : [];
-  const adjust = typeof body.adjust === "string" ? body.adjust.replace(/[^\w ,'.-]/g, "").slice(0, 80) : "";
+  const adjust = typeof body.adjust === "string" ? body.adjust.replace(/[^\w ,'.-]/g, "").slice(0, follow ? 200 : 80) : "";
   const drawn = Array.isArray(body.drawn)
     ? body.drawn.slice(0, 40).map((st) => (Array.isArray(st) ? st.slice(0, 40).map((p) => [Math.round(+p?.[0] || 0), Math.round(+p?.[1] || 0)]) : []))
     : [];
@@ -82,11 +88,13 @@ export async function handleSketch(request, env = process.env) {
       body: JSON.stringify({
         model,
         messages: [
-          { role: "system", content: pivot ? PIVOT_SYSTEM : adapt ? ADAPT_SYSTEM : SKETCH_SYSTEM },
+          { role: "system", content: follow ? FOLLOW_SYSTEM : pivot ? PIVOT_SYSTEM : adapt ? ADAPT_SYSTEM : SKETCH_SYSTEM },
           {
             role: "user",
             content: pivot
               ? `Secret word: "${word}".\nWrong guesses so far: ${guesses.join(", ") || "none"}.\nDraw a different kind of picture.`
+              : follow
+              ? `Strokes drawn so far (JSON): ${JSON.stringify(drawn)}\nThe player's instruction: "${adjust}".\nDraw this step.`
               : adapt
               ? `Secret word: "${word}".\nStrokes drawn so far (JSON): ${JSON.stringify(drawn)}\nWrong guesses so far: ${guesses.join(", ") || "none"}.\nGuesser asked for: ${adjust || "nothing specific"}.\nAdd the next part.`
               : `Secret word: "${word}". Draw it ${STYLES[Math.floor(Math.random() * STYLES.length)]}.`,

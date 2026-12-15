@@ -43,6 +43,22 @@ export function createDrawing({ board, isLive, speed = 0.24 }) {
     }
   }
 
+  async function fetchFollow(c, instruction) {
+    try {
+      const response = await fetch("/api/sketch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "follow", drawn: c.drawn.slice(-36), adjust: instruction }),
+        signal: AbortSignal.timeout(7000),
+      });
+      if (!response.ok) return null;
+      const sketch = normalizeSketch((await response.json())?.sketch, "", { minStrokes: 1 });
+      return sketch?.parts?.[0] ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   const canPivot = (c, list) => !!c && c.pivots < MAX_PIVOT && c.batches >= 2 && list.length - c.pivotAt >= PIVOT_AFTER;
 
   return {
@@ -63,6 +79,29 @@ export function createDrawing({ board, isLive, speed = 0.24 }) {
      * Draw the next batch. Resolves only after the animation really finished.
      * @returns {{status: "completed"|"cancelled"|"rejected", adapted: boolean, partsLeft: number, finished: boolean}}
      */
+    /** Draw one step the player described (the persona does not know the word). */
+    follow(instruction) {
+      const c = ctx;
+      if (!c) return Promise.resolve({ status: "rejected" });
+      const job = chain.then(async () => {
+        if (ctx !== c || !isLive(c.roundId)) return { status: "cancelled" };
+        c.busy = true;
+        try {
+          const part = await fetchFollow(c, instruction);
+          if (ctx !== c || !isLive(c.roundId)) return { status: "cancelled" };
+          if (!part) return { status: "failed" };
+          const finished = await board.drawPart(part, { speed });
+          if (!finished || ctx !== c) return { status: "cancelled" };
+          for (const st of part.strokes) c.drawn.push(st);
+          c.batches++;
+          return { status: "completed" };
+        } finally {
+          c.busy = false;
+        }
+      });
+      chain = job.catch(() => {});
+      return job;
+    },
     next({ adjust = "", wrongGuesses = [], context = [], turn = false } = {}) {
       const c = ctx;
       if (!c) return Promise.resolve({ status: "rejected", adapted: false, partsLeft: 0, finished: true });
