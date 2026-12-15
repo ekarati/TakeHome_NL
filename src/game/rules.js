@@ -2,24 +2,27 @@
 // round. No DOM, no SDK, so it is unit-tested. The app owns this state; the
 // persona only ever receives confirmed outcomes.
 
-export const ROUND_SECONDS = 50;
-export const TEAM_GOAL = 3;
+export const ROUND_SECONDS = 120;
+export const FULL_ROUNDS = 4;
+export const QUICK_ROUNDS = 2;
+/** Team target: three of four words, or one of two in a quick game. */
+export const teamGoal = (game) => (game.rounds.length <= QUICK_ROUNDS ? 1 : 3);
 export const MODES = {
   versus: { id: "versus", label: "Versus Mira", blurb: "Challenge Mira in a drawing-and-guessing showdown." },
   team: { id: "team", label: "Team up", blurb: "You and Mira against the clock. Build a shared streak." },
 };
 
 /** Four alternating rounds: the human draws first. */
-export function planRoles() {
-  return ["human", "ai", "human", "ai"];
+export function planRoles(count = FULL_ROUNDS) {
+  return ["human", "ai", "human", "ai"].slice(0, count);
 }
 
-export function createGame(mode = "versus", id = Math.random().toString(36).slice(2, 8)) {
+export function createGame(mode = "versus", id = Math.random().toString(36).slice(2, 8), rounds = FULL_ROUNDS) {
   return {
     id,
     mode: MODES[mode] ? mode : "versus",
     phase: "lobby", // lobby | warmup | between | round | paused | over
-    rounds: planRoles().map((role) => ({ role, word: null, aliases: [], result: null, thumb: null })),
+    rounds: planRoles(rounds).map((role) => ({ role, word: null, aliases: [], result: null, thumb: null })),
     index: -1,
     attempt: 0,
     scores: { you: 0, mira: 0 },
@@ -81,7 +84,7 @@ export function finalizeRound(game, id, outcome, now = Date.now()) {
 }
 
 export function winner(game) {
-  if (game.mode === "team") return game.team.solved >= TEAM_GOAL ? "team-win" : "team-miss";
+  if (game.mode === "team") return game.team.solved >= teamGoal(game) ? "team-win" : "team-miss";
   const { you, mira } = game.scores;
   return you > mira ? "you" : you < mira ? "mira" : "tie";
 }

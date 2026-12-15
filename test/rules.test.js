@@ -33,7 +33,7 @@ test("finalize is idempotent: first outcome wins", () => {
   const a = finalizeRound(g, "t:0:0", { type: "solved", solver: "human", at: startedAt + 10_000 });
   const b = finalizeRound(g, "t:0:0", { type: "timeout" });
   assert.equal(a.kind, "solved"); assert.equal(b, null);
-  assert.equal(g.scores.you, 90 + 0); // 50 + round(50*0.8)=90
+  assert.equal(g.scores.you, 96); // 50 + round(50 * 110/120) = 96
 });
 test("stale round id is ignored", () => {
   const { g } = live();
@@ -42,12 +42,12 @@ test("stale round id is ignored", () => {
 });
 test("a solve stamped after the deadline is a timeout", () => {
   const { g, startedAt } = live();
-  const r = finalizeRound(g, "t:0:0", { type: "solved", solver: "human", at: startedAt + 51_000 }, startedAt + 51_000);
+  const r = finalizeRound(g, "t:0:0", { type: "solved", solver: "human", at: startedAt + 121_000 }, startedAt + 121_000);
   assert.equal(r.kind, "timeout"); assert.equal(g.scores.you, 0);
 });
 test("team: timeout resets the streak", () => {
   const { g, startedAt } = live("team");
   g.team.streak = 2;
-  finalizeRound(g, "t:0:0", { type: "timeout" }, startedAt + 50_000);
+  finalizeRound(g, "t:0:0", { type: "timeout" }, startedAt + 121_000);
   assert.equal(g.team.streak, 0);
 });

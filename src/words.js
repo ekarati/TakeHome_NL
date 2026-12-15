@@ -3,11 +3,13 @@
 // Aliases are other answers the referee accepts.
 
 export const PLAYER_WORDS = {
-  sun: [], house: ["home", "hut"], fish: [], tree: [], star: [], cat: ["kitten", "kitty"], car: [],
-  apple: [], boat: ["ship", "sailboat"], flower: ["rose", "daisy"], cloud: [], moon: [], snake: [],
-  key: [], ladder: [], glasses: ["spectacles", "sunglasses"], pizza: [], banana: [], mushroom: [],
-  kite: [], bridge: [], candle: [], spider: [], rainbow: [], balloon: [], clock: [], mountain: ["hill"],
-  hat: ["cap"], heart: [], egg: [], cake: [], ghost: [], bed: [], chair: [], book: [], lamp: ["light"],
+  flamingo: [], unicycle: [], "disco ball": ["mirror ball"], bagpipes: ["bagpipe"], "hot air balloon": ["air balloon"],
+  scarecrow: [], jellyfish: ["jelly fish"], "bubble bath": ["bath", "bubbles"], trampoline: [], accordion: [],
+  mermaid: [], "ice cream truck": ["ice cream van"], "lawn mower": ["lawnmower", "mower"], "banana peel": ["banana skin"],
+  "pirate ship": ["pirate boat"], wheelbarrow: [], "haunted house": ["spooky house"], toaster: [], sloth: [],
+  "roller coaster": ["rollercoaster"], snorkel: [], pinata: ["piñata"], "treasure map": ["pirate map"], moustache: ["mustache"],
+  hammock: [], tuba: [], igloo: [], "bouncy castle": ["bounce house"], "mad scientist": ["scientist"], dentist: [],
+  "snow globe": ["snowglobe"], karaoke: ["microphone"], "traffic cone": ["cone"], "magic carpet": ["flying carpet"],
 };
 
 /** Words the persona can draw from the bundled set if live generation fails. */
@@ -19,8 +21,10 @@ export const FALLBACK_WORDS = {
 
 /** Words the persona tries to draw with a live-generated sketch first. */
 export const LIVE_WORDS = {
-  lighthouse: [], teapot: ["kettle"], cactus: [], octopus: [], windmill: [], anchor: [],
-  butterfly: [], camera: [], giraffe: [], penguin: [], volcano: [], helicopter: ["chopper"],
+  llama: ["alpaca"], hippo: ["hippopotamus"], walrus: [], "bowling ball": [], "garden gnome": ["gnome"], dinosaur: ["t rex", "trex"],
+  "birthday cake": [], vampire: ["dracula"], robot: [], snail: [], "space shuttle": [], "wizard hat": ["witch hat"],
+  "pogo stick": [], "sandcastle": ["sand castle"], "ferris wheel": [], "toilet paper": ["toilet roll"],
+  "cuckoo clock": [], "mouse trap": ["mousetrap"], "fire hydrant": ["hydrant"], periscope: [], "rubber duck": ["duck"],
   ...FALLBACK_WORDS,
 };
 

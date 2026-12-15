@@ -16,15 +16,15 @@
     <main id="intro" class="screen intro" aria-labelledby="intro-title">
       <section class="intro-copy">
         <h1 id="intro-title">Draw Me Something</h1>
-        <p class="lede">A five-minute drawing game with <strong>Mira</strong>, an AI host you talk to face to face. One of you draws, the other guesses out loud.</p>
+        <p class="lede">A drawing game with <strong>Mira</strong>, an AI host you talk to face to face. One of you draws, the other guesses out loud.</p>
 
-        <ol class="match" aria-label="How a game goes: four rounds">
+        <ol class="match" aria-label="How a game goes" id="match">
           <li class="match-round" data-who="you"><span class="match-n">Round 1</span><strong>You draw</strong><span>Mira guesses</span></li>
           <li class="match-round" data-who="mira"><span class="match-n">Round 2</span><strong>Mira draws</strong><span>you guess</span></li>
-          <li class="match-round" data-who="you"><span class="match-n">Round 3</span><strong>You draw</strong><span>Mira guesses</span></li>
-          <li class="match-round" data-who="mira"><span class="match-n">Round 4</span><strong>Mira draws</strong><span>you guess</span></li>
+          <li class="match-round" data-extra data-who="you"><span class="match-n">Round 3</span><strong>You draw</strong><span>Mira guesses</span></li>
+          <li class="match-round" data-extra data-who="mira"><span class="match-n">Round 4</span><strong>Mira draws</strong><span>you guess</span></li>
         </ol>
-        <p class="rules">Each round lasts under a minute. When you draw, only you see the secret word. When Mira draws, say your guesses out loud or type them. Faster guesses score more, and the game, not Mira, decides whether a guess is right.</p>
+        <p class="rules">Each round lasts up to two minutes, and the words are tricky. When you draw, only you see the secret word. When Mira draws, say your guesses out loud or type them. Faster guesses score more, and the game, not Mira, decides whether a guess is right.</p>
 
         <fieldset class="modes" id="modes">
           <legend>How do you want to play?</legend>
@@ -34,13 +34,26 @@
           </label>
           <label class="mode">
             <input type="radio" name="mode" value="team" />
-            <span class="mode-card"><strong>Team up</strong><span>You and Mira against the clock. Solve 3 of 4 words and build a streak.</span></span>
+            <span class="mode-card"><strong>Team up</strong><span>You and Mira against the clock. Solve the words together and build a streak.</span></span>
           </label>
+        </fieldset>
+
+        <fieldset class="modes lengths" id="lengths">
+          <legend>How long?</legend>
+          <label class="mode"><input type="radio" name="rounds" value="2" checked /><span class="mode-card"><strong>Quick game</strong><span>2 rounds, one each. About 5 minutes.</span></span></label>
+          <label class="mode"><input type="radio" name="rounds" value="4" /><span class="mode-card"><strong>Full game</strong><span>4 rounds, two each. Up to 10 minutes.</span></span></label>
+        </fieldset>
+
+        <fieldset class="modes hosts" id="hosts">
+          <legend>Who hosts?</legend>
+          <label class="mode"><input type="radio" name="host" value="mira" /><span class="mode-card"><strong>Mira</strong><span>Playful and cheeky.</span></span></label>
+          <label class="mode"><input type="radio" name="host" value="sam" /><span class="mode-card"><strong>Sam</strong><span>A different face and voice.</span></span></label>
+          <label class="mode"><input type="radio" name="host" value="sonia" /><span class="mode-card"><strong>Sonia</strong><span>A different face and voice.</span></span></label>
         </fieldset>
 
         <div class="intro-actions">
           <button id="start" class="btn btn-primary btn-big" type="button">Start the game</button>
-          <p class="mic-note">Your browser will ask to use your <strong>microphone</strong> so Mira can hear you. The camera stays off. No microphone? You can still play by typing.</p>
+          <p class="mic-note">Your browser will ask to use your <strong>microphone</strong> so Mira can hear you. The camera stays off. Mira needs it to join the call; you can still type guesses.</p>
         </div>
       </section>
 

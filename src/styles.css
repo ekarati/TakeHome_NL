@@ -376,3 +376,7 @@ button, input { font: inherit; color: inherit; }
   .scoreboard, .match-live { gap: 6px; }
   .controls .btn, .host-controls .btn { padding-inline: 10px; }
 }
+
+.hosts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.hosts .mode-card span:last-child { font-size: 12px; }
+@media (max-width: 520px) { .hosts { grid-template-columns: minmax(0, 1fr); } }

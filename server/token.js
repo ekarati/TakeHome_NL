@@ -1,7 +1,7 @@
 // POST /api/token: mints a single-use Nuance session token for one visitor.
 // Shared by the Vite dev server (vite.config.js) and the Vercel function (api/token.js).
 // The API key never leaves this module.
-import { tokenRequestBody } from "./persona.js";
+import { tokenRequestBody, PERSONAS, DEFAULT_PERSONA } from "./persona.js";
 import { rateLimited, clientIp, json, sameOrigin } from "./http.js";
 
 const NUANCE_API = process.env.NUANCE_API_URL ?? "https://api.nuancelabs.ai";
@@ -19,8 +19,11 @@ export async function handleToken(request, env = process.env) {
   }
 
   let visitorId = "";
+  let personaId = DEFAULT_PERSONA;
   try {
-    visitorId = String((await request.json())?.visitorId ?? "");
+    const body = await request.json();
+    visitorId = String(body?.visitorId ?? "");
+    if (Object.hasOwn(PERSONAS, body?.persona)) personaId = body.persona;
   } catch {
     /* fall through to validation */
   }
@@ -37,7 +40,7 @@ export async function handleToken(request, env = process.env) {
     response = await fetch(`${NUANCE_API}/session-tokens`, {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify(tokenRequestBody(`visitor-${visitorId}`)),
+      body: JSON.stringify(tokenRequestBody(`visitor-${visitorId}`, personaId)),
       signal: AbortSignal.timeout(20_000),
     });
   } catch (error) {

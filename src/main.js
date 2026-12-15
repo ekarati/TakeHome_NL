@@ -8,9 +8,10 @@
 import { createCanvas } from "./canvas.js";
 import { createSession, explain, explainEnd, micProblem } from "./session.js";
 import { judgeGuess, mentionsWord, isGuess } from "./judge.js";
+import { hostId } from "./host.js";
 import { PLAYER_WORDS, FALLBACK_WORDS, LIVE_WORDS, pick, aliasesFor } from "./words.js";
 import { normalizeSketch } from "./sketch-schema.js";
-import { createGame, roundId, finalizeRound, winner, highlights, MODES, ROUND_SECONDS, TEAM_GOAL } from "./game/rules.js";
+import { createGame, roundId, finalizeRound, winner, highlights, MODES, ROUND_SECONDS, teamGoal, FULL_ROUNDS, QUICK_ROUNDS } from "./game/rules.js";
 import { createAttention } from "./game/attention.js";
 import { createDrawing } from "./game/drawing.js";
 import { createTools } from "./tools.js";
@@ -34,17 +35,18 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const prefs = (() => {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem("dms-prefs") ?? "{}"); } catch { /* ignore */ }
-  const p = { mode: "versus", volume: 0.9, captions: true, sfx: true, ...saved };
+  const p = { mode: "versus", rounds: QUICK_ROUNDS, volume: 0.9, captions: true, sfx: true, ...saved };
+  if (![QUICK_ROUNDS, FULL_ROUNDS].includes(p.rounds)) p.rounds = QUICK_ROUNDS;
   if (!MODES[p.mode]) p.mode = "versus";
   return {
     ...p,
-    save() { try { localStorage.setItem("dms-prefs", JSON.stringify({ mode: this.mode, volume: this.volume, captions: this.captions, sfx: this.sfx })); } catch { /* private mode */ } },
+    save() { try { localStorage.setItem("dms-prefs", JSON.stringify({ host: hostId, mode: this.mode, rounds: this.rounds, volume: this.volume, captions: this.captions, sfx: this.sfx })); } catch { /* private mode */ } },
   };
 })();
 
 // ---------------------------------------------------------------- state
 
-let game = createGame(prefs.mode);
+let game = createGame(prefs.mode, undefined, prefs.rounds);
 let transition = 0; // bumped on pause/restart so stale awaits give up
 const call = { micAllowed: true, micMuted: false, personaSpeaking: false, userSpeaking: false, reply: "", startAttempts: 0, wantLive: false, lastAudioDoneAt: 0, lookUntil: 0, pointUntil: 0, captionTimer: 0 };
 
@@ -196,7 +198,22 @@ function transcriptOf(event) {
 const judgedEvents = new Map(); // input transcript event id -> verdict, so corrections never double count
 let loggedShape = false;
 
+let heard = ""; // the player's words so far in this turn, from the live transcript pieces
+
+/** The persona may start answering before the final transcript arrives, so judge a correct guess as soon as it can be read. */
+function judgeEarly(delta) {
+  heard += String(delta ?? "");
+  const r = game.round;
+  if (!live(r) || r.role !== "ai" || !heard.trim()) return;
+  if (isGuess(heard) && heard.trim().split(/\s+/).length <= 9 && judge(heard, r) === "correct") {
+    const text = heard;
+    heard = "";
+    playerGuess(text, "voice");
+  }
+}
+
 function handleInterfaceEvent(event) {
+  if (event.type === "session.input_transcript.delta") judgeEarly(event.delta);
   if (event.type === "session.output_transcript.delta") {
     call.reply += String(event.delta ?? "");
     clearTimeout(call.captionTimer);
@@ -208,6 +225,7 @@ function handleInterfaceEvent(event) {
   }
   if (event.type === "session.output_audio.done") call.lastAudioDoneAt = Date.now();
   if (event.type === "session.input_transcript.done") {
+    heard = "";
     if (import.meta.env?.DEV && !loggedShape) { loggedShape = true; console.info("input_transcript.done shape", Object.keys(event)); }
     onPlayerSpoke(transcriptOf(event), event);
   }
@@ -281,7 +299,7 @@ function onPersonaReady() {
   if (call.micMuted || !call.micAllowed) session.conversation?.user.muteAudio().catch(() => {});
   sfx("start");
   const framing = game.mode === "team"
-    ? "This is a team game: you and the player are partners against the clock. They need to solve 3 of the 4 words together. Encourage, plan and celebrate together."
+    ? "This is a team game: you and the player are partners against the clock. They need to solve ${teamGoal(game)} of the ${game.rounds.length} words together. Encourage, plan and celebrate together."
     : "This is a versus game: you and the player are friendly rivals and the highest score wins. Tease gently and celebrate good play.";
   if (game.phase === "warmup") {
     session.append("thinking", framing);
@@ -301,7 +319,7 @@ function onPersonaReady() {
 
 function scoreLine() {
   return game.mode === "team"
-    ? `Team score ${game.team.score}, ${game.team.solved} of 4 solved.`
+    ? `Team score ${game.team.score}, ${game.team.solved} of ${game.rounds.length} solved.`
     : `The score is player ${game.scores.you}, Mira ${game.scores.mira}.`;
 }
 
@@ -483,13 +501,13 @@ async function startRound(index, { restart = false } = {}) {
     showSecretWord(r.word);
     setGuessing(false);
     banner(index === 0 ? "Draw your word here. No letters or numbers! Mira looks when you pause." : "Draw your word. Mira looks when you pause.", "info", 5000);
-    session.append("instructions", `Round ${index + 1} of 4 starts now. The player is drawing a secret word that you do not know. Cheer them on in a few words, then stay quiet until you are asked to look at the canvas.`);
+    session.append("instructions", `Round ${index + 1} of ${game.rounds.length} starts now. The player is drawing a secret word that you do not know. Cheer them on in a few words, then stay quiet until you are asked to look at the canvas.`);
   } else {
     showBlanks(r);
     setGuessing(true);
     drawing.begin(r.id, r.word, sketch);
     banner(call.micAllowed && !call.micMuted ? "Say your guesses out loud, or type them below." : "Type your guesses below.", "info", 5000);
-    session.append("instructions", `Round ${index + 1} of 4 starts now and it is your turn to draw. Your secret word is "${r.word}". Never say, spell or rhyme it. Call draw_next_part now and keep calling it until your sketch is finished, saying only a few playful words between calls and never describing or naming what you draw.`);
+    session.append("instructions", `Round ${index + 1} of ${game.rounds.length} starts now and it is your turn to draw. Your secret word is "${r.word}". Never say, spell or rhyme it. Call draw_next_part now and keep calling it until your sketch is finished, saying only a few playful words between calls and never describing or naming what you draw.`);
   }
   game.tick = setInterval(tick, 250);
 }
@@ -547,7 +565,7 @@ function nudgeLook({ reason, revision, strokes }) {
   attention.markNudged();
   call.lookUntil = Date.now() + 5000;
   session.append("thinking", `The canvas changed (revision ${revision}, ${strokes} new stroke${strokes === 1 ? "" : "s"} since you last looked; reason: ${reason}).`);
-  session.append("instructions", "Inspect the canvas now, react in a few words to what you really see, and send one guess with submit_guess unless you already guessed everything that fits.");
+  session.append("instructions", "Inspect the canvas now. Say what you see straight away in a few words, without saying you are looking, then send one guess with submit_guess unless you already guessed everything that fits. If nothing has really changed, you may instead make one kind remark about how the drawing is going: the pace, a long pause or rubbing out.");
 }
 
 function onBoardChange(kind) {
@@ -778,7 +796,7 @@ function newGame(modeId = game.mode) {
   transition++;
   clearInterval(game.tick);
   drawing.cancel();
-  game = createGame(modeId);
+  game = createGame(modeId, undefined, prefs.rounds);
   game.phase = "warmup";
   planWords();
   show(el.game);
@@ -911,7 +929,7 @@ function scoreBlocks() {
     return div;
   };
   if (game.mode === "team") {
-    return [block("Team score", game.team.score, "is-team"), block(`Solved (goal ${TEAM_GOAL})`, `${game.team.solved} of ${game.rounds.length}`, "is-team"), block("Streak", game.team.streak, "is-team")];
+    return [block("Team score", game.team.score, "is-team"), block(`Solved (goal ${teamGoal(game)})`, `${game.team.solved} of ${game.rounds.length}`, "is-team"), block("Streak", game.team.streak, "is-team")];
   }
   return [block("You", game.scores.you), block("Mira", game.scores.mira, "is-mira")];
 }
@@ -1084,6 +1102,27 @@ window.addEventListener("pagehide", () => { if (session.active) session.stop(); 
 function syncModeRadios() {
   for (const input of document.querySelectorAll('input[name="mode"]')) input.checked = input.value === prefs.mode;
 }
+for (const input of document.querySelectorAll('input[name="host"]')) {
+  input.checked = input.value === hostId;
+  input.addEventListener("change", () => {
+    if (!input.checked || input.value === hostId) return;
+    try { localStorage.setItem("dms-prefs", JSON.stringify({ ...JSON.parse(localStorage.getItem("dms-prefs") ?? "{}"), host: input.value })); } catch { /* private mode */ }
+    const url = new URL(location.href); url.searchParams.delete("host");
+    location.href = url.href; // the page is relabelled for the new host on load
+  });
+}
+for (const input of document.querySelectorAll('input[name="rounds"]')) {
+  input.checked = Number(input.value) === prefs.rounds;
+  input.addEventListener("change", () => {
+    if (!input.checked) return;
+    prefs.rounds = Number(input.value);
+    prefs.save();
+    if (game.phase === "lobby") game = createGame(prefs.mode, undefined, prefs.rounds);
+    syncLengthCard();
+  });
+}
+function syncLengthCard() { for (const li of document.querySelectorAll("#match [data-extra]")) li.hidden = prefs.rounds < FULL_ROUNDS; }
+syncLengthCard();
 for (const input of document.querySelectorAll('input[name="mode"]')) {
   input.addEventListener("change", () => { if (input.checked) { prefs.mode = input.value; prefs.save(); } });
 }

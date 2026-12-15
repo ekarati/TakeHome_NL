@@ -38,13 +38,15 @@ function visitorId() {
   return id;
 }
 
+import { hostId, N } from "./host.js";
+
 async function fetchToken() {
   let response;
   try {
     response = await fetch("/api/token", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ visitorId: visitorId() }),
+      body: JSON.stringify({ visitorId: visitorId(), persona: hostId }),
     });
   } catch {
     throw new TokenError(0, "offline", null);
@@ -164,11 +166,12 @@ export function createSession({ video, audio, onChange, onInterfaceEvent, onTool
 
     send(event) {
       if (!this.live) return Promise.resolve();
-      return conversation.sendInterfaceEvent(event).catch((e) => console.warn("send failed", e));
+      const out = event?.response?.instructions ? { ...event, response: { ...event.response, instructions: N(event.response.instructions) } } : event;
+      return conversation.sendInterfaceEvent(out).catch((e) => console.warn("send failed", e));
     },
     append(kind, text, options) {
       if (!this.live) return Promise.resolve();
-      return conversation.append(kind, text.slice(0, 1990), options).catch((e) => console.warn("append failed", e));
+      return conversation.append(kind, N(text).slice(0, 1990), options).catch((e) => console.warn("append failed", e));
     },
   };
 }

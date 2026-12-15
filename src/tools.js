@@ -56,7 +56,7 @@ export function createTools(ctx) {
         const who = r.role === "human"
           ? `The player is drawing their secret word.${r.wrong.length ? ` Your wrong guesses so far: ${r.wrong.join(", ")}.` : ""}`
           : "This is your own drawing of your secret word.";
-        const text = `${who} Round ${ctx.game().index + 1} of 4, round_id ${r.id}, canvas revision ${ctx.board.version}, ${strokes} strokes, ${Math.max(0, Math.round((r.deadline - Date.now()) / 1000))} seconds left. ${changed ? "The canvas changed since you last looked." : "The canvas is unchanged since you last looked, so do not repeat an earlier guess."}`;
+        const text = `${who} Round ${ctx.game().index + 1} of ${ctx.game().rounds.length}, round_id ${r.id}, canvas revision ${ctx.board.version}, ${strokes} strokes, ${Math.max(0, Math.round((r.deadline - Date.now()) / 1000))} seconds left. ${changed ? "The canvas changed since you last looked." : "The canvas is unchanged since you last looked, so do not repeat an earlier guess."}`;
         if (ctx.board.isEmpty) return { output: `${text} The canvas is still empty.` };
         return { output: [{ type: "input_text", text }, { type: "input_image", image_url: ctx.board.snapshot(640, 0.72) }] };
       }

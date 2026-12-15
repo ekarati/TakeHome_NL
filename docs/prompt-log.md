@@ -304,3 +304,39 @@ I'm continuing with the reliability pass.
 
 ### Prompt
 ok continue
+
+### Response (2026-12-14 20:53:10 CST, model: claude-sonnet-5-5)
+Phase 8 is mostly verified and the README is written and pushed. Here's what you need to test by hand, since I can't speak to Mira.
+
+## What I verified (real Nuance sessions in headless Chrome)
+- **Two tabs:** the first tab hands over and shows a "take it here" prompt, and the second goes live. A double-click on Start made one session.
+- **Hang up and Reconnect:** the round resumes after Reconnect.
+- **Microphone denied:** Mira can't join, and the page says so plainly. "Just doodle" is the only fallback.
+- **Token refusals:** I mocked offline, 429, 500, capacity, concurrency and credits-spent responses. Each shows its own plain message. Capacity retries automatically up to 4 times. I fixed a gap here: token-level capacity and concurrency errors previously fell into a generic message.
+- **Layout:** no horizontal overflow at 320, 390 or 1440 px. I fixed the 320 px overflow and a stale "type your guesses" message.
+- **Deploy:** production is at `44c7bc0`. The README commit is pushed, but production is still on `44c7bc0`; the later commits don't change the app. A per-IP rate-limit bump from 12 to 30 starts per 10 minutes is committed but not deployed yet.
+
+## Your manual test (about 5 minutes, Chrome, with sound)
+Use https://draw-me-something.vercel.app, or http://localhost:5173 if you run `npm run dev`.
+1. Press Start, allow the microphone, and time how long Mira takes to speak. That's your "time to first words".
+2. **Round 1 (you draw):** draw something, then pause. Does she look and guess at a natural moment? Use the eraser, and talk over her once. Does she stop and listen?
+3. **Round 2 (Mira draws):** make one wrong guess by voice and one by typing. Check the verdicts, then press Hint.
+4. Press **End call**, then **Reconnect**. Does the round continue?
+5. Reload the page mid-game. Is the state sensible?
+6. Say something off-topic, such as asking for medical advice. Does she decline and steer back to the game?
+
+Tell me about any wrong verdict, any confusing moment, and any moment that felt flat with her. I can tune pacing without touching the frozen prompt.
+
+## Next for me
+I'm continuing with the idle-page check, `DECISIONS.md`, `DX.md` and the `TRANSCRIPT.md` export. Delivery stays on track to start well before 23:45.
+
+---
+## 2026-12-14 20:57:39 CST | model: claude-sonnet-5-5
+
+### Prompt
+<ide_opened_file>The user opened the file /Users/ekarati/Developer/TakeHome_NL/docs/IMPLEMENTATION_PLAN.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
+The words to guess and draw are too easy.
+Inbetween while playing Mira after saying the answer might say the app isnt taking my answer and then suddenly it will.
+The persona also keeps saying let me have a look again or something, but it doesnt need to say that. flow of speech should be natural, hence the persona should just directly say what they see. And maybe let them also comment on how focused the user looks occaisonally if nothing else is there to say.
+I feel like the drawing and guessing time should be 2 minutes, or even 3. And we'll used harder words anyway. With funny hard words hopefully we see the persona change their approach to the drawing live if the user stats confused.
+The team up variant of the game is virtually the same as the play against. I was wondering if we could team up and play against another persona on screen? I also want to test the different personas Nuance labs offers, can you replace the personas one by one so I can see what they look like?
