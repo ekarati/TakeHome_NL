@@ -1102,3 +1102,23 @@ If the upload fails close to the deadline, the 01:09 upload still counts as your
 ### Prompt
 <ide_opened_file>The user opened the file /Users/ekarati/Developer/TakeHome_NL/DX.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
 Can you update the notes where relvant that I might have wanted to spend more time on writing the submission documentation etc next time, and recording the video
+
+### Response (2026-12-15 01:28:46 CST, model: claude-opus-5-5)
+I've added the note to DECISIONS.md, and the new zip is ready to upload: **/Users/ekarati/Developer/submission.zip**, at commit `f3eb2de`. Upload it before **01:48:06**.
+
+The note goes under "Time spent and AI use":
+
+> **What I would do differently next time:** reserve the last hour for the submission itself. I spent nearly all of the window on the product, so the written documents and the demo video were done in a rush at the end. The video is one unedited take, and parts of these notes were still being clarified after the window closed. Next time I would draft the documents while building, as each decision is made, and set aside time to plan, record and retake the video.
+
+I also raised the after-window time from about 20 to about 30 minutes, to cover this extra docs work.
+
+- **Zip checks:** neither key appears in any file or in the git history. All the required files and both prompt logs are there, and `.env`, `.vercel`, `node_modules` and the raw video are left out.
+- **Commit:** pushed to GitHub.
+- **Live site:** I didn't redeploy, because only the doc changed. The site's footer still shows `37b6396`, which has the same code.
+
+---
+## 2026-12-15 01:29:26 CST | model: claude-opus-5-5
+
+### Prompt
+<ide_opened_file>The user opened the file /Users/ekarati/Developer/TakeHome_NL/DECISIONS.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
+Everything is commited? The zip is latest and ready?
