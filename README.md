@@ -2,15 +2,15 @@
 
 **Live: https://draw-me-something.vercel.app**
 
-A drawing-and-guessing game against Mira, an AI host you talk to face to face on Nuance Live. Four rounds on one shared canvas: you draw and Mira guesses, then Mira draws and you guess, then again. The app keeps the secret words and judges every guess. Mira only repeats the verdict.
+A drawing-and-guessing game with an AI host you talk to face to face on Nuance Live. Pick Mira or Sonia as your host. The app keeps the secret words and judges every guess; the AI players only see the canvas when they look at it through a tool.
 
-## Play it (about 4 minutes)
+## Play it (about 5 minutes for a Quick game)
 
-1. Press **Start the game** and allow the microphone. Mira needs it to join.
-2. **Rounds 1 and 3, you draw.** The word is shown only to you. Talk while you draw. Mira looks when you pause and guesses out loud.
-3. **Rounds 2 and 4, Mira draws.** She draws stroke by stroke. Say or type your guess. Use **Hint** for a letter.
-4. Pick **Versus** (points against Mira) or **Team** (reach a shared goal together) in the lobby.
-5. The end screen shows the score, highlights and a gallery of all four drawings.
+1. Choose a mode and a host, optionally ask the host questions first, then press **Start the game** and allow the microphone (the AI players need it to hear you).
+2. **Versus:** take turns. When you draw, only you see the word; your host looks when you pause and guesses out loud. When she draws, say or type guesses, and say "I'm confused" if you're stuck: she adds a telling part or starts a clearer picture.
+3. **Team up:** you and your host against the other persona, a second live session. Odd rounds you two take turns on one drawing while the rival guesses; even rounds the rival draws and you two guess together.
+4. **Describe it:** take turns describing a secret word without saying it. The other one draws and then guesses.
+5. **Results:** scores, achievements earned from what really happened, the drawings, and a live chat about the game with your host (and the rival after Team up: pick who you talk to).
 
 ## Run it locally
 
@@ -29,10 +29,10 @@ NUANCE_API_KEY=your_key_here
 
 Open http://localhost:5173. That is all that is needed to play.
 
-Optional: add `OPENROUTER_API_KEY` to `.env.local` and Mira's drawings are planned by a model at runtime (`anthropic/claude-haiku-5.5`, set in `server/sketch.js`). Without it the game uses 16 bundled sketches. Nothing else changes.
+Optional: add `OPENROUTER_API_KEY` to `.env.local` and the AI players' drawings come from a sketch model at runtime (`anthropic/claude-sonnet-5.5` for plans, added parts and teammate turns; override with `OPENROUTER_PLAN_MODEL` / `OPENROUTER_MODEL`). Without it the game uses 16 bundled sketches, and the "you describe, she draws" round of Describe it cannot draw your steps.
 
 ```
-npm test          # 22 unit tests: rules, judge, attention, tools
+npm test          # 35 unit tests: rules and achievements, judge, attention, drawing, tools
 npm run build     # production bundle in dist/
 npm run deploy    # Vercel prebuilt production deploy (needs vercel login and link)
 ```
@@ -51,8 +51,8 @@ See `DECISIONS.md` for the reasoning and `DX.md` for friction with the Nuance SD
 
 ## Tests and verification
 
-- Unit tests: `npm test` (22 passing).
-- Real Nuance sessions driven by headless Chrome with a fake microphone: a versus round with typed guesses, a full team game to the end screen, two tabs, hang up and reconnect, microphone denied, and simulated token refusals (capacity, rate limit, offline).
+- Unit tests: `npm test` (35 passing).
+- Real Nuance sessions driven by headless Chrome with a fake microphone: Versus with typed guesses to the results chat, Team up with both personas (shared drawing turns, rival guesses, rival-drawn round, post-game "Talk to" switch), Describe it in both directions, the lobby chat with either persona, two tabs, hang up and reconnect, microphone denied, and simulated token refusals (capacity, rate limit, concurrency, offline).
 - Not automated: speaking to Mira with a real voice, and listening to her. Those were checked by hand.
 
 ## Known limitations
@@ -60,6 +60,8 @@ See `DECISIONS.md` for the reasoning and `DX.md` for friction with the Nuance SD
 - Mira cannot join without a working microphone (the SDK offers no mic-off option). The page says so in plain words and offers a canvas-only warm-up.
 - The start rate limit is in memory per serverless instance, so it is not a global cap. The Nuance daily credits and concurrency limits are the real ceiling.
 - Judging is a text match with aliases and edit distance, not understanding. Unusual synonyms can be marked wrong, which is why Hint and Give up exist.
+- A Team up game uses 2 of the account's 3 concurrent sessions; if the rival can't get a seat, the game continues with your teammate against the clock.
+- The post-game chat ends itself after 5 minutes to free the seat.
 - The bundle is one 700 kB file, mostly the SDK.
 
 ## Repository notes
