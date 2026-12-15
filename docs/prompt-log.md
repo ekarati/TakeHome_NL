@@ -821,3 +821,97 @@ What's left for you:
 ### Prompt
 <ide_opened_file>The user opened the file /Users/ekarati/Developer/TakeHome_NL/DX.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
 Ok, just make the sonnet drawings scruffier please.
+
+### Response (2026-12-15 00:26:48 CST, model: claude-opus-5-5)
+The drawings are scruffier now and live at https://draw-me-something.vercel.app (build `3af6ade`, pushed to GitHub).
+
+**What changed:** Sonnet is now told to draw like a hurried player at a party: slightly uneven shapes, lines that overshoot or don't quite close, a bit lopsided, few strokes, no neat symmetry, but still clearly recognisable. This applies to her full drawings and to the parts she adds when you're confused or taking turns. It's a prompt change only, so the cost is the same. I generated a walrus and a bicycle with it: both came out wonky but clearly readable. 35 tests pass.
+
+**Zip rebuilt:** `/Users/ekarati/Developer/submission.zip` is 2.6 MB and includes the latest commit and `.git`. It excludes `.env*`, `.vercel`, `node_modules` and the PDF. I unpacked it and searched every file and the full git history for both keys and found neither.
+
+It's 00:26, with about 50 minutes until 01:18. What's left for you:
+1. **Record `demo.mp4`** (one real session, 3 minutes or less, with sound) and drop it in the repo folder. Tell me and I'll rebuild and recheck the zip.
+2. **Check the live link in an incognito window.**
+3. **Upload the zip** and paste the live link into the form yourself.
+
+---
+## 2026-12-15 00:29:34 CST | model: claude-opus-5-5
+
+### Prompt
+what do I have to say in the recording?
+
+### Response (2026-12-15 00:29:49 CST, model: claude-opus-5-5)
+You don't need to narrate. The brief only asks for "one continuous, unedited stretch of one real session, as a screen recording with sound, three minutes or less". It doesn't have to reach the end of the game or show your face. Just play naturally and talk to Mira the way a player would. What you say to her is what shows off the product.
+
+**A plan that fits in 3 minutes** (Versus, Quick, 2 rounds):
+
+1. **Lobby (about 10 s):** pick Versus and Quick, then press Start the game.
+2. **Round 1, you draw (about 60 s):** draw your word and talk while you draw:
+   - "Okay, this one's hard…" and then pause. She looks and guesses out loud.
+   - Mid-guess, say "wait, I'm not done yet". She holds back, which shows interruption handling.
+3. **Round 2, Mira draws (about 60 s):** say a wrong guess out loud, like "is it a horse?", and she reacts to how close it is. Then say "I'm confused", and she adds a helpful part or starts over. Then say the right answer, or "is it a ___?" with the word, and the guess list shows only the word.
+4. **Results (about 30 s):** your achievements appear, then ask one question in the post-game chat, like "Which drawing was hardest for you?" or "What could I have drawn differently?".
+
+If you'd rather show Team up, it's more impressive but tighter on time. A Quick game there is 2 rounds of up to 2 minutes each, so you'd only cover the shared drawing, the rival guessing and the start of the round where she draws.
+
+**Recording on a Mac:**
+- **Use speakers, not headphones.** Press Cmd+Shift+5, choose Record Entire Screen, and under Options set Microphone to the built-in mic. That records your voice and Mira's voice from the speakers. The macOS recorder doesn't capture browser audio directly, so with headphones she wouldn't be on the recording.
+- **Close other tabs first,** so no other session holds one of the 3 call seats.
+- **Keep it under 3 minutes and don't edit it.** Save it as `demo.mp4` in the repo folder, or tell me where it is. macOS saves recordings as `.mov`, so I'll convert and compress it to an `.mp4` under 30 MB if `ffmpeg` is installed, then rebuild and recheck the zip.
+
+---
+## 2026-12-15 00:33:38 CST | model: claude-opus-5-5
+
+### Prompt
+How do I record with speaker and audio on mac?
+
+### Response (2026-12-15 00:33:50 CST, model: claude-opus-5-5)
+Use the macOS screen recorder with the built-in microphone, and play Mira through the speakers. The mic then records both your voice and hers. Chrome's echo cancellation stops her from hearing herself, so the call works normally.
+
+**Setup (one minute):**
+1. **Disconnect headphones and AirPods.** In Control Center → Sound, the output should say MacBook speakers. Set the volume to about 60–70%.
+2. **Close other browser tabs** running the game, so the call seats are free.
+3. **Open https://draw-me-something.vercel.app** in Chrome and size the window the way you want it filmed.
+
+**Record:**
+1. Press **Cmd + Shift + 5**.
+2. In the toolbar at the bottom, choose **Record Entire Screen** or **Record Selected Portion** (draw the box around the browser window).
+3. Click **Options**:
+   - **Microphone:** choose MacBook Pro Microphone (or whatever your built-in mic is called). This is what captures sound.
+   - **Save to:** Desktop.
+   - **Timer:** None.
+4. Click **Record** and play.
+5. To stop, click the stop button in the menu bar (top right), or press **Cmd + Ctrl + Esc**.
+
+The file lands on your Desktop as "Screen Recording … .mov".
+
+**Before the real take, do a 10-second test.** Record, say a sentence, let Mira say something, stop, and play it back to check that both voices are audible. If the recording is silent, macOS may need permission: System Settings → Privacy & Security → Screen & System Audio Recording (and Microphone) → allow Screenshot.
+
+**After recording,** tell me the file's location. I'll convert it to `demo.mp4`, compress it under 30 MB, put it in the repo, and rebuild and recheck the zip.
+
+---
+## 2026-12-15 00:49:29 CST | model: claude-opus-5-5
+
+### Prompt
+was there a time limit mentioned on the video
+
+### Response (2026-12-15 00:49:33 CST, model: claude-opus-5-5)
+Yes, three minutes or less. The brief says:
+
+> **`demo.mp4`**: one continuous, unedited stretch of one real session, as a screen recording with sound, three minutes or less. It need not reach the ending, and it does not need to show your face. If it makes the zip bigger than 30 MB, leave it out and put a link to it (one that plays without a sign-in) on line 3 of `DECISIONS.md`.
+
+So it can't be longer than 3:00, but it can be shorter. It also doesn't have to show the end of the game, so you can stop at 3:00 even if you're mid-round. It must be one continuous, unedited take. If you go over, re-record rather than trimming, since trimming the end might count as editing.
+
+---
+## 2026-12-15 00:52:48 CST | model: claude-opus-5-5
+
+### Prompt
+Few notes, update it with natural language in the relevant submission docs.
+I used the following models for development
+Opus 5.5 for planning and complex tasks
+Sonnet 5.5 for executing plans
+Astra 6.3 for UI
+
+Thought process was to use Nuace Lab's API for AI persona's, and seperate model via openrouter for drawing. Experimented with Haiku, Sonnet and deepseek, settled on sonnet for drawing.
+
+Also shared with few friends for feedback inbetween (wish I had more friends lol), compliments were given for game play modes and UI. They also found it enjoyable to talk to the AI personas. Few bugs were found with my testing and from feedback.

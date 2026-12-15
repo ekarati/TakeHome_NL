@@ -64,6 +64,10 @@ See `DECISIONS.md` for the reasoning and `DX.md` for friction with the Nuance SD
 - The post-game chat ends itself after 5 minutes to free the seat.
 - The bundle is one 700 kB file, mostly the SDK.
 
+## How it was built
+
+The personas run on Nuance Live, and a separate drawing model on OpenRouter produces their sketches. I tried Haiku, Sonnet and DeepSeek for drawing and settled on Sonnet. Development used Claude Code: Opus 5.5 for planning and complex tasks, Sonnet 5.5 for carrying out plans, and Astra 6.3 for the UI. A few friends play-tested the live build along the way; their feedback and my own testing found several of the bugs fixed in the history.
+
 ## Repository notes
 
 - `preparation/hello-world/` is the hosting check made before the assessment began. It is separate from the product.
