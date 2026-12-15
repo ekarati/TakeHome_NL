@@ -418,3 +418,11 @@ button, input { font: inherit; color: inherit; }
 .score.is-rival { background: #fdf1ec; }
 .score.is-rival .score-val { color: #b5482a; }
 .feed-item.is-rival .feed-who { color: #b5482a; }
+
+/* rival at the same size as the host */
+.rival { grid-template-columns: minmax(0, 1fr); padding: 10px; }
+.rival-video { aspect-ratio: 3 / 4; }
+.rival-meta { display: block; }
+.rival-meta .muted { margin-left: 4px; }
+.rival-status { display: block; margin-top: 4px; }
+@media (max-width: 1080px) { .rival { grid-template-columns: 140px minmax(0, 1fr); } .rival-video { aspect-ratio: 1; } }

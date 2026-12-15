@@ -42,3 +42,8 @@ test("extractGuess keeps the guess and drops talk", () => {
   assert.equal(extractGuess("And this was not like Get it at all."), null);
   assert.equal(extractGuess("would two of the words"), null);
 });
+test("extractGuess handles framing phrases", () => {
+  assert.equal(extractGuess("Dont tell me this is a mouse trap"), "mouse trap");
+  assert.equal(extractGuess("this must be a periscope"), "periscope");
+  assert.equal(extractGuess("looks like a snail"), "snail");
+});

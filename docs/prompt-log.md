@@ -446,3 +446,36 @@ Please give it one voice run (Talk to Mira, ask about rules, then Start). After 
 For team up, I would like one persona and I to play against the other persona (depending on who I select)
 Also when the persona is drawing, whatever I say is noted as a guessed word. that should not be the case. Can we extract the actual word guessed (I think the persona understand what word i'm actually guessing).
 Also I know I wanted the persona to draw bad, but they draw a bit too bad? Just look at what they made for mouse trap.
+
+### Response (2026-12-14 21:57:50 CST, model: claude-opus-5-5)
+All three changes are live at https://draw-me-something.vercel.app (build `517ef3b`), and pushed. 27 tests pass, and I checked the team game and the new sketches in a headless browser.
+
+**Team up is now you and your host against the other persona.** If you pick Mira as host, Sonia is the rival, and the other way round.
+- The rival appears in her own video card above the scoreboard and only guesses. She sees the canvas through her own snapshot, and the app judges her guesses like anyone else's. If she gets a word first, she steals the points and breaks your streak. The scoreboard shows "You + Mira" against "Sonia", and the end screen reads "You and Mira beat Sonia!" or "Sonia wins this time".
+- She waits while your host is talking, so the two don't talk over each other.
+- I tested it with real sessions: Sonia joined, said hello, and raced Mira with guesses like "desk", "table" and "bench" on my table drawing.
+- **Limit to know about:** your key allows 3 conversations at once, and a team game uses 2. My first test failed because seats were taken, probably by your session plus one of mine. When that happens the page says she couldn't join, and you play team-against-the-clock as before. So two people playing team at the same time can't both get a rival. I'll note this in `DECISIONS.md`.
+
+**Talk is no longer logged as a guess.** When you speak during the host's drawing round, the app now pulls out just the guess: "is it a mouse trap?" becomes "mouse trap", and "I think it's the cuckoo clock" becomes "cuckoo clock". Lines like "What trash" or "this isn't helping me at all" are ignored. A correct word anywhere in what you say still counts. Your four examples from the screenshot are now tests.
+
+**Drawings are a bit less messy.**
+- I cut the added hand wobble roughly in half.
+- The model is now asked for clean lines with correct proportions, since the app adds the hand-drawn feel itself.
+- Extra strokes must go in empty space instead of over existing lines.
+- She makes at most 3 small additions before switching to a completely new picture.
+
+The new mouse trap is a plain base with a spring frame, simple but readable; the garden gnome is clearly a gnome.
+
+It's 21:57. I'd like to freeze features after your next play-through and spend the remaining time on `DECISIONS.md`, `DX.md`, the transcript, a final production check and the zip.
+
+---
+## 2026-12-14 22:04:21 CST | model: claude-opus-5-5
+
+### Prompt
+So when playing as a team, I want to be able to select if I play with Sonia or Mira.
+
+Also its confusing if I'm playing with them as a team, or against them, or what. The UI doesnt reflect it properly either. Can you check and also explain?
+And the rival persona has such a small window, I visualised them as the same size of the main persona.
+And when we start they both talk at the same time. Now I know people can talk over one another but this is too much.
+And when I guessed "Dont tell me this is a mouse trap" it wrote that whole sentence as the answer.
+Sometimes the game will still detect the word has been guessed until the persona actually verbally says it.

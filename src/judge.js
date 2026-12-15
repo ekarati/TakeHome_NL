@@ -106,7 +106,7 @@ export function guessPoints(secondsLeft, roundSeconds) {
 }
 export const DRAWER_BONUS = 30;
 
-const LEAD = /\b(?:is it|is that|it's|its|it is|that's|thats|that is|maybe|perhaps|i think it's|i think its|i think|i guess|i'd say|could it be|might be|how about|what about|my guess is|guess)\s+/;
+const LEAD = /\b(?:don't tell me (?:it's|its|it is|this is|that's)|dont tell me (?:it's|its|it is|this is|that's)|this is|this must be|it must be|it has to be|that has to be|looks like|is this|is it|is that|it's|its|it is|that's|thats|that is|maybe|perhaps|i think it's|i think its|i think|i guess|i'd say|could it be|might be|how about|what about|my guess is|guess)\s+/;
 const ARTICLE = /^(?:a|an|the|some|like|uh|um|er)\s+/;
 const CHATTER = /\b(?:you|your|i'm|i am|me|my|this|not|isn't|doesn't|don't|can't|what|why|how|help|helping|honestly|really|very|again|draw|drawing|trash|words?)\b/;
 
