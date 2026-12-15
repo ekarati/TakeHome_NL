@@ -407,3 +407,14 @@ button, input { font: inherit; color: inherit; }
 .lobby-live { display: grid; gap: 10px; }
 .lobby-live[hidden] { display: none; }
 .intro-side .intro-demo .demo-paper { max-height: 300px; }
+
+/* rival card (team mode) */
+.rival { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px; border-radius: 12px; background: #fdf1ec; border: 1px solid #f4d6c8; }
+.rival-video { aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: #2a1f1b; }
+.rival-video video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rival-meta { display: grid; gap: 2px; min-width: 0; }
+.rival-meta strong { font-size: 16px; }
+.rival-status { font-size: 12px; font-weight: 600; color: #b5482a; }
+.score.is-rival { background: #fdf1ec; }
+.score.is-rival .score-val { color: #b5482a; }
+.feed-item.is-rival .feed-who { color: #b5482a; }

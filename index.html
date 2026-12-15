@@ -34,7 +34,7 @@
           </label>
           <label class="mode">
             <input type="radio" name="mode" value="team" />
-            <span class="mode-card"><strong>Team up</strong><span>You and Mira against the clock. Solve the words together and build a streak.</span></span>
+            <span class="mode-card" data-keep-name><strong>Team up</strong><span id="team-blurb">You and Mira against Sonia, a rival AI who guesses too.</span></span>
           </label>
         </fieldset>
 
@@ -171,6 +171,10 @@
       </section>
 
       <aside class="side" aria-label="Score and guesses">
+        <section class="rival" id="rival" hidden aria-label="Your rival" data-keep-name>
+          <div class="rival-video"><video id="rival-video" autoplay playsinline muted></video><audio id="rival-audio" autoplay></audio></div>
+          <div class="rival-meta"><strong id="rival-name">Sonia</strong><span class="muted">Rival · AI</span><span class="rival-status" id="rival-status">Joining…</span></div>
+        </section>
         <div class="scoreboard" id="scoreboard"></div>
         <ol class="match match-live" id="scorecard" aria-label="Rounds"></ol>
         <h2 class="side-title">Guesses this round</h2>

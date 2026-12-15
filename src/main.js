@@ -163,6 +163,8 @@ function handleCallEvent(event) {
     case "speaking-changed":
       if (event.participant === "avatar") {
         call.personaSpeaking = event.isSpeaking;
+        // The two AI players never talk over each other: the rival waits while the host speaks.
+        if (rival.live) rival.send(event.isSpeaking ? { type: "session.floor.hold", seconds: 20, reason: "The host is speaking." } : { type: "session.floor.release" });
         if (event.isSpeaking) { call.reply = ""; el.caption.textContent = ""; }
         else call.captionTimer = setTimeout(() => (el.caption.hidden = true), 2500);
       } else {
@@ -300,7 +302,7 @@ function onPersonaReady() {
   if (call.micMuted || !call.micAllowed) session.conversation?.user.muteAudio().catch(() => {});
   sfx("start");
   const framing = game.mode === "team"
-    ? `This is a team game: you and the player are partners against the clock. They need to solve ${teamGoal(game)} of the ${game.rounds.length} words together. Encourage, plan and celebrate together.`
+    ? (game.hasRival || rivalState.wanted ? `This is a team game: you and the player are partners against a rival AI player called ${RIVAL_PLAIN}, who tries to guess every drawing first. You cannot hear the rival. Encourage, plan and celebrate together, and tease the rival a little.` : `This is a team game: you and the player are partners against the clock. They need to solve ${teamGoal(game)} of the ${game.rounds.length} words together. Encourage, plan and celebrate together.`)
     : "This is a versus game: you and the player are friendly rivals and the highest score wins. Tease gently and celebrate good play.";
   if (game.phase === "lobby") {
     lobbyWelcome();
@@ -355,6 +357,7 @@ function onCallEnded(event) {
 }
 
 async function hangUp(reason) {
+  stopRival();
   call.wantLive = false;
   clearTimeout(connect.timer);
   await session.stop();
@@ -409,6 +412,7 @@ el.micToggle.addEventListener("click", async () => {
 function applyVolume() {
   el.avatarAudio.volume = prefs.volume;
   el.avatarAudio.muted = prefs.volume === 0;
+  const ra = document.getElementById("rival-audio"); if (ra) { ra.volume = prefs.volume; ra.muted = prefs.volume === 0; }
   el.volume.value = String(prefs.volume);
 }
 el.volume.addEventListener("input", () => { prefs.volume = Number(el.volume.value); applyVolume(); prefs.save(); });
@@ -554,6 +558,7 @@ function tick() {
   for (const mark of [30, 10]) if (left <= mark && !r.announced.has(mark)) { r.announced.add(mark); announce(`${mark} seconds left`); }
   if (left <= 0) return endRound(r, { type: "timeout" });
 
+  if (game.mode === "team") nudgeRival(r);
   if (r.role === "human") {
     const decision = attention.decide({ speaking: call.personaSpeaking || call.userSpeaking, held: r.holding });
     if (decision) nudgeLook(decision);
@@ -607,7 +612,7 @@ function recordGuess(r, who, text, verdict, via) {
   if (verdict !== "correct") r.wrong.push(text);
   addFeed(who, text, verdict, via);
   sfx(verdict === "correct" ? "correct" : verdict === "close" ? "close" : "wrong");
-  announce(`${who === "you" ? "You" : "Mira"} guessed ${text}: ${VERDICT_TEXT[verdict]}.`);
+  announce(`${who === "you" ? "You" : who === "rival" ? RIVAL : "Mira"} guessed ${text}: ${VERDICT_TEXT[verdict]}.`);
 }
 
 function judge(text, r) {
@@ -683,6 +688,10 @@ function solve(r, solver, text, via) {
     recordGuess(r, "you", text, "correct", via);
     return endRound(r, { type: "solved", solver, at });
   }
+  if (solver === "rival") {
+    recordGuess(r, "rival", text, "correct", via);
+    return endRound(r, { type: "solved", solver, at });
+  }
   afterPersonaSpeech().then(() => {
     if (game.round !== r || r.final) return;
     recordGuess(r, "mira", text, "correct", via);
@@ -736,6 +745,10 @@ function describe(entry, result, r) {
   const team = game.mode === "team";
   const word = entry.word;
   const p = result.points;
+  if (result.kind === "solved" && result.solver === "rival") {
+    rival.append("thinking", `The app confirmed your guess: the word was "${word}". You scored ${p.rival} points.`);
+    return { head: `${RIVAL} stole it in ${result.seconds}s!`, sub: `+${p.rival} ${RIVAL}`, tone: "mira", persona: ["instructions", `Your rival, the other AI player, guessed it first: the word was "${word}". React in one short, good-natured sentence and rally the player.`] };
+  }
   if (result.kind === "solved") {
     const guesser = result.solver === "human" ? "You" : "Mira";
     if (team) return { head: `${guesser} got it in ${result.seconds}s!`, sub: `Team +${p.team}${game.team.streak >= 2 ? ` · streak ${game.team.streak}` : ""}`, tone: "win", persona: ["instructions", `The app confirmed ${result.solver === "human" ? "the player's guess" : "your guess"}: the word was "${word}". The team scored ${p.team} points${game.team.streak >= 2 ? ` and has a streak of ${game.team.streak}` : ""}. Celebrate together in one short sentence.`] };
@@ -792,7 +805,7 @@ function finishGame() {
   const verdict = winner(game);
   const marks = highlights(game);
   el.endEyebrow.textContent = game.mode === "team" ? "Team up · game over" : "Versus Mira · game over";
-  el.endTitle.textContent = { you: "You win!", mira: "Mira wins this time", tie: "It's a tie", "team-win": "You and Mira did it!", "team-miss": "So close, team!" }[verdict];
+  el.endTitle.textContent = { you: "You win!", mira: "Mira wins this time", tie: "It's a tie", "team-win": game.hasRival ? `You and Mira beat ${RIVAL}!` : "You and Mira did it!", "team-miss": "So close, team!", "rival-win": `${RIVAL} wins this time` }[verdict];
   el.endScores.replaceChildren(...scoreBlocks());
   el.highlights.replaceChildren(...marks.map((m) => Object.assign(document.createElement("li"), { textContent: m.text })));
   el.recap.replaceChildren(...game.rounds.map(recapItem));
@@ -800,6 +813,7 @@ function finishGame() {
   show(el.end);
   el.endTitle.focus();
   announce(`Game over. ${el.endTitle.textContent}`);
+  if (rival.live) rival.send({ type: "response.create", response: { instructions: "The game is over. Say one short, good-natured line about the result." } });
   if (session.live) {
     const text = marks[0] ? ` You can mention this real moment: ${marks[0].text}.` : "";
     session.send({ type: "response.create", response: { instructions: `The game is over. ${scoreLine()}${text} Say a warm goodbye in two short sentences and say they can press Play again.` } });
@@ -832,6 +846,7 @@ function newGame(modeId = game.mode) {
   el.feed.replaceChildren();
   setGuessing(false);
   banner("Warm-up: doodle while Mira joins. This drawing isn't scored.", "info", 6000);
+  if (game.mode === "team") startRival(); else stopRival();
   if (session.live) {
     session.append("thinking", `The player started a new game. Scores are back to zero.`);
     onPersonaReady();
@@ -934,7 +949,7 @@ function addFeed(who, text, verdict, via) {
   const li = document.createElement("li");
   li.className = `feed-item is-${who}`;
   li.dataset.verdict = verdict;
-  const name = Object.assign(document.createElement("span"), { className: "feed-who", textContent: who === "you" ? "You" : "Mira" });
+  const name = Object.assign(document.createElement("span"), { className: "feed-who", textContent: who === "you" ? "You" : who === "rival" ? RIVAL : "Mira" });
   const said = Object.assign(document.createElement("span"), { className: "feed-text", textContent: text });
   const chip = Object.assign(document.createElement("span"), { className: "verdict", textContent: VERDICT_TEXT[verdict] });
   const how = Object.assign(document.createElement("span"), { className: "feed-via", textContent: via === "typed" ? "typed" : via === "voice" ? "said" : via });
@@ -948,6 +963,9 @@ function scoreBlocks() {
     div.append(Object.assign(document.createElement("span"), { className: "score-name", textContent: name }), Object.assign(document.createElement("span"), { className: "score-val", textContent: String(value) }));
     return div;
   };
+  if (game.mode === "team" && game.hasRival) {
+    return [block(`You + Mira`, game.team.score, "is-team"), block(RIVAL, game.rival, "is-rival"), block("Streak", game.team.streak, "is-team")];
+  }
   if (game.mode === "team") {
     return [block("Team score", game.team.score, "is-team"), block(`Solved (goal ${teamGoal(game)})`, `${game.team.solved} of ${game.rounds.length}`, "is-team"), block("Streak", game.team.streak, "is-team")];
   }
@@ -957,6 +975,7 @@ function scoreBlocks() {
 function resultText(round) {
   const r = round.result;
   if (!r) return "";
+  if (r.kind === "solved" && r.solver === "rival") return `${RIVAL} +${r.points.rival}`;
   if (r.kind === "solved") return game.mode === "team" ? `Solved +${r.points.team}` : r.solver === "human" ? `You +${r.points.you}` : `Mira +${r.points.mira}`;
   return r.kind === "gave_up" ? "Skipped" : "Not solved";
 }
@@ -1155,6 +1174,102 @@ function syncLengthCard() { for (const li of document.querySelectorAll("#match [
 syncLengthCard();
 for (const input of document.querySelectorAll('input[name="mode"]')) {
   input.addEventListener("change", () => { if (input.checked) { prefs.mode = input.value; prefs.save(); } });
+}
+
+
+// ---------------------------------------------------------------- rival (team mode)
+// In Team up the player and their host play against the other Nuance character,
+// a second live session that only guesses. It sees the canvas only through its
+// own inspect_canvas result, and the app judges its guesses like anyone else's.
+
+const RIVAL_ID = hostId === "mira" ? "sonia" : "mira";
+const RIVAL_PLAIN = RIVAL_ID === "mira" ? "Mira" : "Sonia";
+// The page relabels "Mira" to the host's name; a zero-width joiner keeps the rival's name intact.
+const RIVAL = RIVAL_ID === "mira" ? "Mi‍ra" : "Sonia";
+$("rival-name").textContent = RIVAL;
+$("team-blurb").textContent = `You and ${hostName} against ${RIVAL}, a rival AI who guesses too.`;
+const rivalState = { speaking: false, lookedAt: -1, lastNudge: 0, wanted: false };
+const rival = createSession({
+  persona: RIVAL_ID, rename: false, video: $("rival-video"), audio: $("rival-audio"),
+  onChange: (event) => {
+    if (event.type === "state-changed") rivalStatus(event.state === "connected" ? "Live" : event.state === "connecting" || event.state === "queued" ? "Joining…" : "Left");
+    if (event.type === "speaking-changed" && event.participant === "avatar") rivalState.speaking = !!event.isSpeaking;
+    if (event.type === "avatar-presented") onRivalReady();
+    if (event.type === "session-ended" && game.mode === "team" && rivalState.wanted) { rivalStatus("Left"); banner(`${RIVAL} left the game. You can keep playing.`, "warn", 5000); }
+  },
+  onInterfaceEvent: () => {},
+  onToolCall: async (toolCall, conversation) => {
+    const output = rivalTool(toolCall);
+    await conversation.sendToolResult(toolCall.callId, output).catch((e) => console.warn("rival tool result failed", e));
+  },
+});
+
+function rivalStatus(text) { $("rival-status").textContent = text; }
+
+async function startRival() {
+  if (game.mode !== "team" || rival.active || !call.micAllowed) return;
+  rivalState.wanted = true;
+  $("rival").hidden = false;
+  rivalStatus("Joining…");
+  try {
+    await rival.start({ micAllowed: true });
+  } catch (error) {
+    console.warn("rival could not join", error);
+    rivalStatus("Couldn't join");
+    banner(`${RIVAL} couldn't join (${explain(error).title.toLowerCase()}), so it's you and ${hostName} against the clock.`, "warn", 7000);
+  }
+}
+
+async function stopRival() {
+  rivalState.wanted = false;
+  await rival.stop().catch(() => {});
+  $("rival").hidden = true;
+}
+
+function onRivalReady() {
+  game.hasRival = true;
+  renderScores();
+  rival.append("thinking", `In this game you are NOT the host. You are ${RIVAL_PLAIN}, the rival player in a team game: the player and their AI host ${hostName} are a team, and you play against them. You never draw. In every round you try to guess the drawing on the canvas before they do, and each correct guess scores for you. Use inspect_canvas when the app asks you to look, then send one short guess with submit_guess. You only hear the player, not ${hostName}. Keep it playful and competitive, very short, and never talk over anyone.`);
+  rival.send({ type: "response.create", response: { instructions: `Say one short, cheeky hello: you are ${RIVAL_PLAIN}, their rival this game, and you plan to steal every point.` } });
+}
+
+function rivalTool({ name, arguments: args }) {
+  const r = game.round;
+  const liveRound = live(r) && game.phase === "round";
+  if (name === "inspect_canvas") {
+    if (!liveRound) return { round_running: false, message: "No round is running, so there is nothing to look at." };
+    rivalState.lookedAt = board.version;
+    const text = `You are the rival. ${r.role === "human" ? "The player" : hostName} is drawing a secret word you do not know. ${board.strokeCount} strokes, ${Math.max(0, Math.round((r.deadline - Date.now()) / 1000))} seconds left.${r.rivalWrong?.length ? ` Your wrong guesses so far: ${r.rivalWrong.join(", ")}.` : ""}`;
+    if (board.isEmpty) return `${text} The canvas is still empty.`;
+    return [{ type: "input_text", text }, { type: "input_image", image_url: board.snapshot(640, 0.72) }];
+  }
+  if (name === "submit_guess") {
+    const guess = String(args?.guess ?? "").trim().slice(0, 40);
+    if (!liveRound) return { verdict: "not_counted", message: "No round is running right now." };
+    if (!guess) return { verdict: "not_counted", message: "Send one word or a short phrase." };
+    r.rivalWrong ??= [];
+    if (r.rivalWrong.some((w) => w.toLowerCase() === guess.toLowerCase())) return { verdict: "repeat", message: `You already tried "${guess}". Try something different.` };
+    const verdict = judge(guess, r);
+    if (verdict === "correct") {
+      solve(r, "rival", guess, "guess");
+      return { verdict: "correct", message: "Correct! The point is yours and the round is over." };
+    }
+    r.rivalWrong.push(guess);
+    recordGuess(r, "rival", guess, verdict, "guess");
+    return { verdict, message: verdict === "close" ? "Close, but not it." : "Wrong. Try something different." };
+  }
+  return { done: false, message: "As the rival you can only look at the canvas and guess." };
+}
+
+/** Called from tick(): asks the rival to look when the drawing has changed, without crowding the conversation. */
+function nudgeRival(r) {
+  if (!rival.live || !game.hasRival) return;
+  const now = Date.now();
+  const gap = now - rivalState.lastNudge;
+  const changed = board.version !== rivalState.lookedAt && !board.isEmpty;
+  if (!changed || rivalState.speaking || call.personaSpeaking || gap < 11_000 || now - r.startedAt < 9_000) return;
+  rivalState.lastNudge = now;
+  rival.append("instructions", "Inspect the canvas now. Say what you think in a few words without saying you are looking, then send one guess with submit_guess.");
 }
 
 // ---------------------------------------------------------------- lobby chat

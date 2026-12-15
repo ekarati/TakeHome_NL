@@ -40,13 +40,13 @@ function visitorId() {
 
 import { hostId, N } from "./host.js";
 
-async function fetchToken() {
+async function fetchToken(persona = hostId) {
   let response;
   try {
     response = await fetch("/api/token", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ visitorId: visitorId(), persona: hostId }),
+      body: JSON.stringify({ visitorId: visitorId(), persona }),
     });
   } catch {
     throw new TokenError(0, "offline", null);
@@ -114,7 +114,8 @@ export function explainEnd(event) {
   }
 }
 
-export function createSession({ video, audio, onChange, onInterfaceEvent, onToolCall }) {
+export function createSession({ video, audio, onChange, onInterfaceEvent, onToolCall, persona = hostId, rename = true }) {
+  const name = rename ? N : (t) => t;
   let conversation = null;
   let unsubs = [];
   let generation = 0;
@@ -134,7 +135,7 @@ export function createSession({ video, audio, onChange, onInterfaceEvent, onTool
       await this.stop();
       const gen = ++generation;
       const c = createNuanceConversation({
-        token: fetchToken,
+        token: () => fetchToken(persona),
         mediaDevices: { cameraEnabled: false },
         maxSessionSeconds: 15 * 60,
       });
@@ -166,12 +167,12 @@ export function createSession({ video, audio, onChange, onInterfaceEvent, onTool
 
     send(event) {
       if (!this.live) return Promise.resolve();
-      const out = event?.response?.instructions ? { ...event, response: { ...event.response, instructions: N(event.response.instructions) } } : event;
+      const out = event?.response?.instructions ? { ...event, response: { ...event.response, instructions: name(event.response.instructions) } } : event;
       return conversation.sendInterfaceEvent(out).catch((e) => console.warn("send failed", e));
     },
     append(kind, text, options) {
       if (!this.live) return Promise.resolve();
-      return conversation.append(kind, N(text).slice(0, 1990), options).catch((e) => console.warn("append failed", e));
+      return conversation.append(kind, name(text).slice(0, 1990), options).catch((e) => console.warn("append failed", e));
     },
   };
 }

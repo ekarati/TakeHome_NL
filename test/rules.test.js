@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createGame, finalizeRound, scoreSolve, ROUND_SECONDS } from "../src/game/rules.js";
+import { createGame, finalizeRound, scoreSolve, winner, ROUND_SECONDS } from "../src/game/rules.js";
 
 function live(mode = "versus") {
   const g = createGame(mode, "t");
@@ -50,4 +50,14 @@ test("team: timeout resets the streak", () => {
   g.team.streak = 2;
   finalizeRound(g, "t:0:0", { type: "timeout" }, startedAt + 121_000);
   assert.equal(g.team.streak, 0);
+});
+
+test("team with a rival: the rival's solve scores for the rival and breaks the streak", () => {
+  const { g, startedAt } = live("team");
+  g.hasRival = true;
+  g.team.streak = 2; g.team.score = 120;
+  finalizeRound(g, "t:0:0", { type: "solved", solver: "rival", at: startedAt + 60_000 });
+  assert.equal(g.rival, 125); // 100 + floor(50 * 0.5)
+  assert.equal(g.team.streak, 0); assert.equal(g.team.score, 120); assert.equal(g.team.solved, 0);
+  assert.equal(winner(g), "rival-win");
 });

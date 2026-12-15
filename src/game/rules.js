@@ -9,7 +9,7 @@ export const QUICK_ROUNDS = 2;
 export const teamGoal = (game) => (game.rounds.length <= QUICK_ROUNDS ? 1 : 3);
 export const MODES = {
   versus: { id: "versus", label: "Versus Mira", blurb: "Challenge Mira in a drawing-and-guessing showdown." },
-  team: { id: "team", label: "Team up", blurb: "You and Mira against the clock. Build a shared streak." },
+  team: { id: "team", label: "Team up", blurb: "You and your host against a rival AI player." },
 };
 
 /** Four alternating rounds: the human draws first. */
@@ -27,6 +27,8 @@ export function createGame(mode = "versus", id = Math.random().toString(36).slic
     attempt: 0,
     scores: { you: 0, mira: 0 },
     team: { score: 0, solved: 0, streak: 0 },
+    rival: 0, // the rival AI's points in a team game
+    hasRival: false, // set once the rival has joined
     round: null,
   };
 }
@@ -40,6 +42,7 @@ export function scoreSolve(mode, { timeLeftRatio, hintsUsed = 0, streak = 1, lea
   const ratio = Math.max(0, Math.min(1, timeLeftRatio));
   if (mode === "team") {
     const bonus = Math.max(0, Math.floor(50 * ratio) - 10 * hintsUsed);
+    if (solver === "rival") return { team: 0, you: 0, mira: 0, rival: 100 + Math.floor(50 * ratio) };
     return { team: 100 + bonus + (streak >= 2 ? 10 : 0), you: 0, mira: 0 };
   }
   if (leaked && solver === "ai") return { team: 0, you: 0, mira: 0 };
@@ -53,7 +56,7 @@ export function scoreSolve(mode, { timeLeftRatio, hintsUsed = 0, streak = 1, lea
  * The only function that ends a round. Idempotent per roundId: the first outcome
  * wins. A solve that arrives after the deadline counts as a timeout, so a
  * simultaneous guess and timer expiry resolves the same way every time.
- * outcome: { type: "solved", solver: "human"|"ai", at } | { type: "timeout" } | { type: "gave_up" } | { type: "skipped" }
+ * outcome: { type: "solved", solver: "human"|"ai"|"rival", at } | { type: "timeout" } | { type: "gave_up" } | { type: "skipped" }
  * @returns the result object, or null if the round was not live / already final.
  */
 export function finalizeRound(game, id, outcome, now = Date.now()) {
@@ -70,9 +73,14 @@ export function finalizeRound(game, id, outcome, now = Date.now()) {
     const points = scoreSolve(game.mode, { timeLeftRatio, hintsUsed: r.hintsUsed, streak, leaked: r.leaked, solver: outcome.solver });
     game.scores.you += points.you;
     game.scores.mira += points.mira;
-    game.team.score += points.team;
-    game.team.solved += 1;
-    game.team.streak = streak;
+    if (outcome.solver === "rival") {
+      game.rival += points.rival ?? 0;
+      game.team.streak = 0;
+    } else {
+      game.team.score += points.team;
+      game.team.solved += 1;
+      game.team.streak = streak;
+    }
     result = { kind: "solved", solver: outcome.solver, seconds: Math.round((at - r.startedAt) / 1000), points, leaked: r.leaked };
   } else {
     if (game.mode === "team") game.team.streak = 0;
@@ -84,6 +92,7 @@ export function finalizeRound(game, id, outcome, now = Date.now()) {
 }
 
 export function winner(game) {
+  if (game.mode === "team" && game.hasRival) return game.team.score > game.rival ? "team-win" : game.team.score < game.rival ? "rival-win" : "tie";
   if (game.mode === "team") return game.team.solved >= teamGoal(game) ? "team-win" : "team-miss";
   const { you, mira } = game.scores;
   return you > mira ? "you" : you < mira ? "mira" : "tie";
