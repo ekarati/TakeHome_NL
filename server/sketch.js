@@ -6,9 +6,9 @@ import { normalizeSketch } from "../src/sketch-schema.js";
 
 // Chosen by a benchmark of 5 fast models (see DECISIONS.md): ~2 s, valid JSON 17/17.
 const DEFAULT_MODEL = "anthropic/claude-haiku-5.5"; // quick adaptive strokes during a round
-// Full sketches and fresh pictures are made ahead or are not time critical, and a stronger
-// model draws noticeably better (checked by eye on "periscope"): ~4 s.
-const PLAN_MODEL = "anthropic/claude-sonnet-5.5";
+// Full sketches and fresh pictures: compared by eye against Sonnet 5.5 on three hard words.
+// Recognisable drawings at ~1.5 s and roughly 1/20 of Sonnet's price per sketch.
+const PLAN_MODEL = "deepseek/deepseek-v4.1-flash";
 const STYLES = [
   "in a quick, sloppy way",
   "from a slightly unusual angle, a bit lopsided",

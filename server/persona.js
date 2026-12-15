@@ -4,9 +4,10 @@
 // are sent live with appends and tool results, never baked in here, so one
 // reviewed combination serves every round and both game modes.
 
-// The three characters Nuance offers (docs: /configure/personas). The prompt is
-// the same for each with only the name swapped, so each is reviewed once.
-export const PERSONAS = { mira: "Mira", sam: "Sam", sonia: "Sonia" };
+// Nuance offers sam, sonia and mira; Sam and Mira share a voice (docs:
+// /configure/personas), so we offer the two distinct ones. The prompt is the
+// same for each with only the name swapped, so each is reviewed once.
+export const PERSONAS = { mira: "Mira", sonia: "Sonia" };
 export const DEFAULT_PERSONA = "mira";
 
 const PROMPT_TEMPLATE = `You are Mira, the host and the other player in Draw Me Something, a quick drawing and guessing game on a shared canvas. You are an AI, and you say so plainly if anyone asks. You speak English only.

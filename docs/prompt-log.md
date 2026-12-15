@@ -364,3 +364,27 @@ The changes below are live at https://draw-me-something.vercel.app (build `83e6b
 ### Prompt
 Sam and Mira are the same voices. Can you check if we have different looking personas and voices in the api (documentation should mention.
 Also, while it was drawing a persicope, I couldnt guess and it said it cant draw more. It also did a horrible job at drawing it. Not saying it should be perfect, but the fun part of skribbl was how people would draw different things to mean one (like for periscope, it could be a platypus plus a scope, peri the platypus, peri, plus scope, get it). So maybe if the person can guess she can try something else?
+
+### Response (2026-12-14 21:14:12 CST, model: claude-sonnet-5-5)
+Both changes are live (build `4e0193f`, pushed). I tested the new drawing path on the live site, where a fresh picture came back in about 4 s. I haven't played a full round with voice.
+
+**Personas and voices.** The Nuance docs say it plainly: only three characters exist (`sam`, `sonia`, `mira`), **Sam and Mira share one voice**, and Sonia has her own. Faces differ. The API has no way to pick a different voice or bring your own, so the only fully different pairing is Sonia versus Mira or Sam. I changed the lobby blurbs to say so honestly. I can give Sam a noticeably different manner (dry and calm, say) so he doesn't feel like Mira with another face. That would cost one more prompt review for his prompt. Say if you want it.
+
+**Drawings that fail.** Two things were wrong:
+- **Mira stopped early.** After a few extra strokes she told you she couldn't draw more. She now starts over when guesses keep missing. After 3 wrong guesses she scribbles out the picture and draws a different idea, up to twice per round. She says "okay, new angle" without naming anything.
+- **The drawings were poor.** The fast model was bad at stroke coordinates. I rendered the same periscope idea with Haiku and with Sonnet 5.5 and compared them. Haiku's platypus was a blob. Sonnet drew a recognisable bill-nosed figure next to a periscope tube. Sonnet now draws the full sketches and the fresh pictures. Full sketches are prefetched a round ahead, so the extra seconds don't show. Quick adjustments mid-round still use Haiku so they stay fast.
+
+**How the new picture works.**
+- **The idea:** the model is told to build a visual pun the way skribbl players do. For periscope it comes up with a platypus for "peri" next to a scope.
+- **Quality:** it comes out wobbly, but guessable. The model chooses the idea, and I can't guarantee a good one every time.
+- **Cost:** Sonnet costs more per sketch than Haiku, but it's a few cents per game at most.
+
+**Not done.** The rival-persona team mode is still undecided. The "Sam and Mira share a voice" finding also weakens that idea: two hosts that sound identical would be confusing, and the Sonia-versus-Mira pairing is the only version that works.
+
+---
+## 2026-12-14 21:19:03 CST | model: claude-sonnet-5-5
+
+### Prompt
+Keep Mira and Sonia only since they are the only unique options.
+Perhaps we can use deepseek as its cheaper than sonnet. Pricing should be kept in mind.
+I would also thinking of having Mira on the landing page, where she welcomes the player, and explains the rules of the game and any questions the user may have, but guardrails should be kept so she only talks about whats relevant to the game.

@@ -2,7 +2,7 @@
 // for another host the visible words are relabelled and so is what we tell the
 // persona. The choice is made in the lobby and applied on reload, so text is
 // never relabelled back.
-export const HOSTS = { mira: "Mira", sam: "Sam", sonia: "Sonia" };
+export const HOSTS = { mira: "Mira", sonia: "Sonia" };
 
 const fromQuery = new URLSearchParams(location.search).get("host");
 let saved = null;

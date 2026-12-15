@@ -62,7 +62,7 @@ function show(screen) {
   window.scrollTo(0, 0);
 }
 function announce(text) { el.srStatus.textContent = text; }
-function setStatus(text, tone) { el.callStatus.textContent = text; el.callStatus.dataset.tone = tone; }
+function setStatus(text, tone) { el.callStatus.textContent = text; el.callStatus.dataset.tone = tone; $("lobby-status").textContent = text; $("lobby-host").dataset.tone = tone; }
 function hostOverlay(text, { cancel = false } = {}) {
   el.hostOverlay.hidden = !text;
   if (text) el.hostOverlayText.textContent = text;
@@ -218,6 +218,7 @@ function handleInterfaceEvent(event) {
     call.reply += String(event.delta ?? "");
     clearTimeout(call.captionTimer);
     el.caption.textContent = call.reply.slice(-170);
+    $("lobby-caption").textContent = call.reply.slice(-170);
     el.caption.hidden = !prefs.captions;
     // Backup referee: Mira saying the word out loud counts as her guess (the app still decides).
     const r = game.round;
@@ -299,9 +300,19 @@ function onPersonaReady() {
   if (call.micMuted || !call.micAllowed) session.conversation?.user.muteAudio().catch(() => {});
   sfx("start");
   const framing = game.mode === "team"
-    ? "This is a team game: you and the player are partners against the clock. They need to solve ${teamGoal(game)} of the ${game.rounds.length} words together. Encourage, plan and celebrate together."
+    ? `This is a team game: you and the player are partners against the clock. They need to solve ${teamGoal(game)} of the ${game.rounds.length} words together. Encourage, plan and celebrate together.`
     : "This is a versus game: you and the player are friendly rivals and the highest score wins. Tease gently and celebrate good play.";
-  if (game.phase === "warmup") {
+  if (game.phase === "lobby") {
+    lobbyWelcome();
+    return;
+  }
+  if (game.phase === "warmup" && call.metInLobby) {
+    call.metInLobby = false;
+    session.append("thinking", `${framing} The player has just pressed Start, so the game begins now. Stop explaining rules.`);
+    session.send({ type: "response.create", response: { instructions: "Say in one short, excited sentence that the game is starting and the player draws first." } });
+    const t = transition;
+    setTimeout(() => t === transition && game.phase === "warmup" && nextRound(), 2800);
+  } else if (game.phase === "warmup") {
     session.append("thinking", framing);
     session.send({ type: "response.create", response: { instructions: `Greet the player in one short, warm sentence: you are Mira, their AI host. Then say, in a few words, that you two are ${game.mode === "team" ? "teaming up" : "going head to head"} and round one is starting: they draw, you guess.` } });
     const t = transition;
@@ -331,6 +342,13 @@ function onCallEnded(event) {
   updateActivity();
   if (!call.wantLive) return; // we hung up on purpose
   call.wantLive = false;
+  if (game.phase === "lobby") {
+    clearTimeout(lobbyWelcome.t);
+    call.metInLobby = false;
+    setLobbyChat(false);
+    notice(explainEnd(event), [["OK", () => notice(null), true]]);
+    return;
+  }
   pauseRound();
   const problem = explainEnd(event);
   notice(problem, problem.retry === "none" ? [["See results", finishGame]] : [["Reconnect", connect, true], ["See results", finishGame]]);
@@ -1071,7 +1089,7 @@ el.leave.addEventListener("click", async () => {
 const tabId = crypto.randomUUID();
 const channel = "BroadcastChannel" in window ? new BroadcastChannel("draw-me-something") : null;
 channel?.addEventListener("message", async ({ data }) => {
-  if (data?.type !== "claim" || data.tab === tabId || game.phase === "lobby") return;
+  if (data?.type !== "claim" || data.tab === tabId || (game.phase === "lobby" && !session.active)) return;
   pauseRound();
   await hangUp("The game moved to another tab.");
   el.takeover.hidden = false;
@@ -1127,16 +1145,88 @@ for (const input of document.querySelectorAll('input[name="mode"]')) {
   input.addEventListener("change", () => { if (input.checked) { prefs.mode = input.value; prefs.save(); } });
 }
 
+// ---------------------------------------------------------------- lobby chat
+// Mira can join on the start screen to welcome the player and answer questions
+// about the game. The reviewed prompt already keeps her on the game; the facts
+// she may state are sent here, live. The same call carries on into the game.
+
+const LOBBY_MINUTES = 4; // credit guard: a lobby chat that never starts a game ends itself
+const videoHome = { parent: el.avatarVideo.parentElement, next: el.avatarVideo.nextSibling };
+
+function placeVideo(inLobby) {
+  const v = el.avatarVideo;
+  if (inLobby) $("lobby-video").append(v);
+  else videoHome.parent.insertBefore(v, videoHome.next);
+  v.play?.().catch(() => {});
+}
+
+function lobbyFacts() {
+  const rounds = prefs.rounds;
+  const team = prefs.mode === "team";
+  return [
+    "The player is on the start screen and has not started a game yet. Here you only welcome them, explain how the game works and answer questions about it.",
+    `Facts you may state. The game has ${rounds} rounds that take turns, and the player draws first. Each round lasts up to two minutes and the words are tricky on purpose.`,
+    "When the player draws, only they see the secret word; no letters or numbers. You look at the canvas from time to time and guess out loud.",
+    "When you draw, you sketch it bit by bit and the player says or types guesses. If they are stuck you may start a different picture, like a visual pun.",
+    "The app, not you, keeps the words, judges every guess and keeps score. Faster correct guesses score more. A hint reveals a letter and costs points. Give up ends a round.",
+    team ? `They picked Team up: you play together and need ${rounds === 2 ? 1 : 3} of the ${rounds} words solved, with a streak bonus.` : "They picked Versus: you are friendly rivals and the highest score wins.",
+    "They can change mode, length and host on screen. The microphone is needed for you to hear them; the camera stays off and the app saves nothing.",
+    "To begin they press Start the game; you cannot press it for them. If asked about anything unrelated to this game, say kindly that you are only here for the game and bring them back to it. Do not call any tools on this screen.",
+  ].join(" ");
+}
+
+function lobbyWelcome() {
+  call.metInLobby = true;
+  session.append("thinking", lobbyFacts());
+  session.send({ type: "response.create", response: { instructions: "Welcome the player to Draw Me Something in one or two short sentences: say you are Mira, their AI host, and offer to explain the rules or answer any questions before they press Start." } });
+  clearTimeout(lobbyWelcome.t);
+  lobbyWelcome.t = setTimeout(() => { if (game.phase === "lobby" && session.active) endLobbyChat("Mira left to save her spot. Start a game or ask her again any time."); }, LOBBY_MINUTES * 60_000);
+}
+
+function setLobbyChat(on) {
+  $("lobby-host").hidden = !on;
+  $("intro-demo").hidden = on;
+  $("meet").hidden = on;
+  for (const input of document.querySelectorAll('input[name="host"]')) input.disabled = on; // switching host reloads the page
+  placeVideo(on);
+}
+
+async function endLobbyChat(message) {
+  clearTimeout(lobbyWelcome.t);
+  call.metInLobby = false;
+  await hangUp("Call ended.");
+  setLobbyChat(false);
+  $("lobby-caption").textContent = "";
+  if (message) notice({ title: "Chat ended", body: message }, [["OK", () => notice(null), true]]);
+}
+
+$("meet").addEventListener("click", async () => {
+  if (session.active || game.phase !== "lobby") return;
+  stopDemo();
+  channel?.postMessage({ type: "claim", tab: tabId });
+  setLobbyChat(true);
+  setStatus("Waiting for your microphone…", "wait");
+  await preflightMic();
+  if (!call.micAllowed) { setLobbyChat(false); return; }
+  connect();
+});
+$("lobby-end").addEventListener("click", () => endLobbyChat());
+
 el.start.addEventListener("click", async () => {
   if (el.start.disabled) return; // double click guard
   el.start.disabled = true;
   el.start.textContent = "Starting…";
   stopDemo();
+  clearTimeout(lobbyWelcome.t);
+  if (!$("lobby-host").hidden) setLobbyChat(false);
   channel?.postMessage({ type: "claim", tab: tabId });
   show(el.game);
   board.resize();
-  hostOverlay("Waiting for your microphone…", { cancel: true });
-  await preflightMic();
+  if (session.live) hostOverlay(null); // Mira is already here from the lobby chat
+  else {
+    hostOverlay("Waiting for your microphone…", { cancel: true });
+    await preflightMic();
+  }
   if (game.phase === "lobby") newGame(prefs.mode);
   else el.start.disabled = false;
 });

@@ -47,17 +47,25 @@
         <fieldset class="modes hosts" id="hosts">
           <legend>Who hosts?</legend>
           <label class="mode"><input type="radio" name="host" value="mira" /><span class="mode-card"><strong>Mira</strong><span>Playful and cheeky.</span></span></label>
-          <label class="mode"><input type="radio" name="host" value="sam" /><span class="mode-card"><strong>Sam</strong><span>Same voice as Mira, different face.</span></span></label>
           <label class="mode"><input type="radio" name="host" value="sonia" /><span class="mode-card"><strong>Sonia</strong><span>Her own face and voice.</span></span></label>
         </fieldset>
 
         <div class="intro-actions">
           <button id="start" class="btn btn-primary btn-big" type="button">Start the game</button>
+          <button id="meet" class="btn btn-ghost btn-big" type="button">Ask Mira about the game</button>
           <p class="mic-note">Your browser will ask to use your <strong>microphone</strong> so Mira can hear you. The camera stays off. Mira needs it to join the call; you can still type guesses.</p>
         </div>
       </section>
 
-      <figure class="intro-demo" aria-label="Example: Mira drawing a secret word">
+      <section class="lobby-host" id="lobby-host" hidden aria-label="Talk to Mira before you start">
+        <div class="lobby-video" id="lobby-video"></div>
+        <p class="lobby-status"><span class="dot" aria-hidden="true"></span><span id="lobby-status">Calling Mira…</span></p>
+        <p class="caption lobby-caption" id="lobby-caption" aria-live="off"></p>
+        <p class="muted lobby-note">Mira can explain the rules and answer questions about the game. Press <strong>Start the game</strong> when you're ready: she comes with you.</p>
+        <button id="lobby-end" class="btn btn-ghost" type="button">End chat</button>
+      </section>
+
+      <figure class="intro-demo" id="intro-demo" aria-label="Example: Mira drawing a secret word">
         <div class="demo-paper">
           <canvas id="demo-canvas" aria-hidden="true"></canvas>
           <div class="pen" id="demo-pen" hidden aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34"><path d="M3 21l3.5-1 11-11-2.5-2.5-11 11L3 21z" fill="#2b50d8"/><path d="M15 6.5l2.5 2.5 2-2a1.8 1.8 0 000-2.5 1.8 1.8 0 00-2.5 0l-2 2z" fill="#1d1d1f"/></svg></div>
