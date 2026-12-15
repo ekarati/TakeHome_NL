@@ -479,3 +479,38 @@ And the rival persona has such a small window, I visualised them as the same siz
 And when we start they both talk at the same time. Now I know people can talk over one another but this is too much.
 And when I guessed "Dont tell me this is a mouse trap" it wrote that whole sentence as the answer.
 Sometimes the game will still detect the word has been guessed until the persona actually verbally says it.
+
+### Response (2026-12-14 22:06:39 CST, model: claude-opus-5-5)
+The fixes are live at https://draw-me-something.vercel.app (build `413b894`), and 28 tests pass. I tested a team game in a headless browser with real sessions. I didn't test the voice-related changes with a real voice.
+
+**How the modes work**
+- **Versus:** you against your host. You take turns drawing, and the highest score wins.
+- **Team up:** you and your host are one team, against the other character as a rival. In your rounds you draw, and your host and the rival race to guess. In your host's rounds she draws for your team, and you and the rival race to guess. A rival's correct guess scores for her and breaks your streak.
+
+**Choosing your teammate:** the host picker already does this. Whoever you pick is your teammate in Team up, and the other one becomes the rival. The picker didn't say so. Its heading now changes with the mode: "Who do you play against?" in Versus, and "Who is on your team? (the other one is your rival)" in Team up.
+
+**Making roles clear in the game**
+- **Host card:** "Mira · your teammate" in Team up, "Mira · your opponent" in Versus.
+- **Rival card:** "Sonia · your rival, guessing against your team".
+- **Round line:** for example, "You draw · Mira (your team) and Sonia (rival) race to guess".
+- **Round intro:** "Help Mira get it before Sonia does" / "Guess it before Sonia does".
+- **Scoreboard:** "Your team: you + Mira" against "Rival: Sonia".
+- **Lobby cards:** "You against Mira" and "You and Mira against Sonia".
+
+**Rival size:** the rival video is now the same portrait size as the host's, at the top of the right column.
+
+**Talking over each other:** the rival now waits until your host has finished her greeting before saying hello. During play, each one holds while the other speaks. The rival also only gets prompted to look when neither is talking.
+
+**"Dont tell me this is a mouse trap":** that was a correct guess, but the feed showed the whole sentence. It now shows just "mouse trap". Framings like "this must be…" and "looks like…" are handled too, and your sentence is now a test.
+
+**"Detected only after the persona says it":** I need you to tell me which situation you saw.
+- **You said the answer while your host was drawing:** the app judges your words as Nuance's live transcript streams in. If it still waited until she spoke, the transcript pieces are arriving late, and there's no faster signal I can use.
+- **The host guessed your drawing out loud:** that delay is deliberate, from your earlier request that the "she got it" reveal wait until she has said it.
+
+It's 22:06. I'd like to freeze features now and spend the rest of the time on `DECISIONS.md`, `DX.md`, the transcript, a production check and the zip, unless something you find in your next test is broken.
+
+---
+## 2026-12-14 22:08:31 CST | model: claude-opus-5-5
+
+### Prompt
+commit and push to origin
