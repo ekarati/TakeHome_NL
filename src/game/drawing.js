@@ -18,7 +18,7 @@ export function createDrawing({ board, isLive, speed = 0.24 }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ word: c.word, mode, drawn: [...context, ...c.drawn].slice(-36), guesses, adjust }),
-        signal: AbortSignal.timeout(mode === "turn" ? 10_000 : 7000),
+        signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok) return null;
       const sketch = normalizeSketch((await response.json())?.sketch, c.word, { minStrokes: 1 });
@@ -34,7 +34,7 @@ export function createDrawing({ board, isLive, speed = 0.24 }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ word: c.word, mode: "pivot", guesses }),
-        signal: AbortSignal.timeout(16000),
+        signal: AbortSignal.timeout(21_000),
       });
       if (!response.ok) return null;
       return normalizeSketch((await response.json())?.sketch, c.word, { minStrokes: 4 });
@@ -49,7 +49,7 @@ export function createDrawing({ board, isLive, speed = 0.24 }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode: "follow", drawn: c.drawn.slice(-36), adjust: instruction }),
-        signal: AbortSignal.timeout(7000),
+        signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok) return null;
       const sketch = normalizeSketch((await response.json())?.sketch, "", { minStrokes: 1 });

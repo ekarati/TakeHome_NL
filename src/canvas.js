@@ -3,7 +3,7 @@
 // Strokes are kept as data in a 0..1 space so any screen size renders them.
 
 const ASPECT = 4 / 3;
-export const PERSONA_COLOR = "#2b50d8";
+export const PERSONA_COLOR = "#6b3fa0"; // the AI ink: purple, outside the pen palette, so its coloured parts stand out
 
 export function createCanvas({ canvas, pen, onChange }) {
   const ctx = canvas.getContext("2d");
@@ -170,7 +170,7 @@ export function createCanvas({ canvas, pen, onChange }) {
    * Animates one part of a persona sketch (strokes in a 0..100 box) as a
    * marker being dragged. Resolves when drawn, or early if cancelled.
    */
-  function drawPart(part, { speed = 0.24, color = PERSONA_COLOR, pause, instant = false } = {}) {
+  function drawPart(part, { speed = 0.24, color = part.color ?? PERSONA_COLOR, pause, instant = false } = {}) {
     cancelAnimation();
     // Map the square 0..100 box into the middle of the 4:3 canvas.
     const box = 0.84;

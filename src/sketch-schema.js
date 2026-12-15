@@ -5,6 +5,9 @@
 const clamp = (n) => Math.max(0, Math.min(100, Math.round(n)));
 
 /** @returns {{parts: {label: string, strokes: number[][][]}[]} | null} */
+/** The few colours a sketch part may ask for (the pen palette); anything else draws in the persona's ink. */
+export const PART_COLORS = { blue: "#2b50d8", yellow: "#f4b400", green: "#1f9d55", red: "#e0442f", brown: "#8b5a2b" };
+
 export function normalizeSketch(raw, word = "", { minStrokes = 3 } = {}) {
   const parts = Array.isArray(raw?.parts) ? raw.parts.slice(0, 8) : null;
   if (!parts) return null;
@@ -27,7 +30,8 @@ export function normalizeSketch(raw, word = "", { minStrokes = 3 } = {}) {
     if (!strokes.length) continue;
     let label = typeof part?.label === "string" ? part.label.replace(/[^\w ,'-]/g, "").trim().slice(0, 40) : "";
     if (!label || (banned && label.toLowerCase().includes(banned))) label = `part ${i + 1}`;
-    out.push({ label, strokes });
+    const color = typeof part?.color === "string" ? PART_COLORS[part.color.toLowerCase()] : undefined;
+    out.push(color ? { label, strokes, color } : { label, strokes });
   }
   if (out.length === 0 || strokeCount < minStrokes) return null;
   return { parts: out };

@@ -506,16 +506,17 @@ function planWords() {
     used.add(entry.word);
     entry.aliases = aliasesFor(entry.word);
   }
-  prepareSketch(game.rounds[1]); // fetch Mira's first sketch a round ahead
+  prepareSketch(game.rounds[0]); // fetch the first AI sketches ahead (Team up draws in round one)
+  prepareSketch(game.rounds[1]);
 }
 
 function prepareSketch(entry) {
-  if (!entry || entry.role !== "ai" || entry.sketchPromise) return;
+  if (!entry || !["ai", "rival"].includes(entry.role) || entry.sketchPromise) return;
   entry.sketchPromise = fetch("/api/sketch", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ word: entry.word }),
-    signal: AbortSignal.timeout(16_000),
+    signal: AbortSignal.timeout(21_000),
   })
     .then((r) => (r.ok ? r.json() : null))
     .then((data) => normalizeSketch(data?.sketch, entry.word))
@@ -526,7 +527,7 @@ function prepareSketch(entry) {
 /** Mira's sketch: the live one if ready, else a bundled one (swapping the word if none exists for it). */
 async function sketchFor(entry) {
   prepareSketch(entry);
-  const live = await Promise.race([entry.sketchPromise, wait(2500).then(() => null)]);
+  const live = await Promise.race([entry.sketchPromise, wait(6000).then(() => null)]); // plans are fetched ahead; Sonnet takes ~4 s
   if (live) return live;
   if (!fallbackSketches[entry.word]) {
     const word = pick(Object.keys(FALLBACK_WORDS), game.used);
@@ -583,7 +584,8 @@ async function startRound(index, { restart = false } = {}) {
   setTimer(ROUND_SECONDS, ROUND_SECONDS);
   interstitial(restart ? "Replaying this round" : `Round ${index + 1} of ${game.rounds.length}`, roleSub(role));
   announce(`Round ${index + 1} of ${game.rounds.length}. ${roleLine(role)}`);
-  const sketch = role === "ai" || role === "together" || role === "rival" ? await sketchFor(entry) : null;
+  // A shared drawing has no planned sketch: turns only add to what the player drew.
+  const sketch = role === "ai" || role === "rival" ? await sketchFor(entry) : role === "together" ? { parts: [] } : null;
   prepareSketch(game.rounds[index + 2]);
   await wait(reducedMotion ? 1000 : 2200);
   if (t !== transition) return;

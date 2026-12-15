@@ -5,10 +5,13 @@ import { json, rateLimited, clientIp, sameOrigin } from "./http.js";
 import { normalizeSketch } from "../src/sketch-schema.js";
 
 // Chosen by a benchmark of 5 fast models (see DECISIONS.md): ~2 s, valid JSON 17/17.
-const DEFAULT_MODEL = "anthropic/claude-haiku-5.5"; // quick adaptive strokes during a round
+// Adaptive parts and shared-drawing turns: Haiku's additions looked like random lines in play, so they use Sonnet too.
+const DEFAULT_MODEL = "anthropic/claude-sonnet-5.5";
 // Full sketches and fresh pictures: compared by eye against Sonnet 5.5 on three hard words.
 // Recognisable drawings at ~1.5 s and roughly 1/20 of Sonnet's price per sketch.
-const PLAN_MODEL = "deepseek/deepseek-v4.1-flash";
+// Players found DeepSeek's doodles (a walrus) too poor, so plans use Sonnet 5.5, the best in that comparison.
+// Plans are fetched a round ahead, so its ~4 s latency is hidden.
+const PLAN_MODEL = "anthropic/claude-sonnet-5.5";
 const STYLES = [
   "in a quick, sloppy way",
   "from a slightly unusual angle, a bit lopsided",
@@ -33,12 +36,12 @@ Rules:
 - Each label is a short generic part name ("roof", "wheels", "handle", "eyes"). A label must NEVER contain the secret word or a synonym of it.
 
 Example for the word "kite":
-{"parts":[{"label":"frame","strokes":[[[50,12],[72,38],[50,70],[28,38],[50,12]]]},{"label":"cross sticks","strokes":[[[50,12],[50,70]],[[28,38],[72,38]]]},{"label":"tail","strokes":[[[50,70],[46,76],[52,81],[47,86],[53,90]]]},{"label":"bows","strokes":[[[44,77],[50,75],[44,79]],[[45,86],[52,85],[46,88]]]}]}`;
+{"parts":[{"label":"frame","strokes":[[[50,12],[72,38],[50,70],[28,38],[50,12]]]},{"label":"cross sticks","strokes":[[[50,12],[50,70]],[[28,38],[72,38]]]},{"label":"tail","strokes":[[[50,70],[46,76],[52,81],[47,86],[53,90]]]},{"label":"bows","strokes":[[[44,77],[50,75],[44,79]],[[45,86],[52,85],[46,88]]]}]} Optionally give a part a "color" of "blue", "yellow", "green", "red" or "brown" when the real colour really helps recognition (blue water, a yellow sun, green leaves, a red apple); most parts need none and then stay in the default ink.`;
 
-export const ADAPT_SYSTEM = `You are the drawing hand in a party drawing-and-guessing game. You are partway through a quick, wobbly marker doodle of a secret word, and the guesser is struggling. Add ONE new part with 1 to 3 strokes that makes the secret word easier to recognise: emphasise its most telling feature, using any clarification the guesser asked for and avoiding what their wrong guesses suggest.
+export const ADAPT_SYSTEM = `You are the drawing hand in a party drawing-and-guessing game. You are partway through a quick, wobbly marker doodle of a secret word, and the guesser is struggling. Add ONE new part with 1 to 3 strokes that makes the secret word easier to recognise: the single most iconic feature that is still missing (for a walrus its two long tusks; for a giraffe its long neck), attached in the right place on the existing drawing, never a random line or a second copy, using any clarification the guesser asked for and avoiding what their wrong guesses suggest.
 
 Output JSON only, exactly this shape: {"parts":[{"label":"...","strokes":[[[x,y],[x,y],...],...]}]} with exactly one part.
-Rules: canvas is 0..100 on both axes, x right, y DOWN, integers. 1 to 3 strokes, each 2 to 30 points, close together. Do not redraw lines that already exist. Clean, confident lines; the app adds the hand-drawn feel. Put new strokes in empty space or join them exactly to existing lines; never scribble over what is already drawn. No letters, numbers or text. The label is a short generic part name and never contains the secret word.`;
+Rules: canvas is 0..100 on both axes, x right, y DOWN, integers. 1 to 3 strokes, each 2 to 30 points, close together. Do not redraw lines that already exist. Clean, confident lines; the app adds the hand-drawn feel. Put new strokes in empty space or join them exactly to existing lines; never scribble over what is already drawn. No letters, numbers or text. The label is a short generic part name and never contains the secret word. Optionally give a part a "color" of "blue", "yellow", "green", "red" or "brown" when the real colour really helps recognition (blue water, a yellow sun, green leaves, a red apple); most parts need none and then stay in the default ink.`;
 
 export const FOLLOW_SYSTEM = `You are the drawing hand in a party game. A player is describing a secret object to you one step at a time without naming it, and you draw exactly what each instruction says, like a person with a marker: simple shapes, the size and position they asked for, placed relative to what is already drawn. Do not guess the object and do not add anything they did not ask for. If the instruction is not a drawing step, draw nothing.
 
@@ -48,7 +51,7 @@ export const TURN_SYSTEM = `You are the second player in a party game where two 
 
 Never draw the object again, never trace or redraw their outline, and never start a separate drawing elsewhere on the canvas. Put the new part inside or right next to the existing drawing's bounding box.
 
-Return ONLY JSON: {"parts":[{"label":"...","strokes":[[[x,y],...],...]}]} with exactly one part. Canvas is 0..100 on both axes, x right, y DOWN, integers. Each stroke 2 to 30 points close together; closed shapes repeat their first point. Clean, confident lines; the app adds the hand-drawn feel. No letters, numbers or text. The label is a short generic part name and never contains the secret word.`;
+Return ONLY JSON: {"parts":[{"label":"...","strokes":[[[x,y],...],...]}]} with exactly one part. Canvas is 0..100 on both axes, x right, y DOWN, integers. Each stroke 2 to 30 points close together; closed shapes repeat their first point. Clean, confident lines; the app adds the hand-drawn feel. No letters, numbers or text. The label is a short generic part name and never contains the secret word. Optionally give a part a "color" of "blue", "yellow", "green", "red" or "brown" when the real colour really helps recognition (blue water, a yellow sun, green leaves, a red apple); most parts need none and then stay in the default ink.`;
 
 export const PIVOT_SYSTEM = `You are the drawing hand in a skribbl-style party game. The guesser could not recognise your first doodle of the secret word, so start over with a DIFFERENT idea that gets the word across another way, like a clever player would:
 - a rebus: split the word into its sounds or syllables and draw one easy-to-recognise thing for each, side by side (for "periscope": a platypus for "peri", next to a spyglass tube for "scope");
@@ -56,7 +59,7 @@ export const PIVOT_SYSTEM = `You are the drawing hand in a skribbl-style party g
 Pick the single funniest idea that still lets a person work it out. Avoid whatever the wrong guesses already suggest. Do not draw the same picture again.
 
 Output JSON only, exactly this shape: {"parts":[{"label":"...","strokes":[[[x,y],[x,y],...],...]}]}
-Rules: canvas is 0..100 on both axes, x right, y DOWN, integers. 3 to 6 parts (one per object or detail), 8 to 24 strokes in total, each stroke 2 to 40 points close together, closed shapes repeat their first point. Arrange separate objects so they do not overlap: left and right halves, or top and bottom. Clean, confident lines with correct proportions; the app adds the hand-drawn feel. No letters, numbers, text or symbols. Each label is a short generic part name and never contains the secret word or a synonym.`;
+Rules: canvas is 0..100 on both axes, x right, y DOWN, integers. 3 to 6 parts (one per object or detail), 8 to 24 strokes in total, each stroke 2 to 40 points close together, closed shapes repeat their first point. Arrange separate objects so they do not overlap: left and right halves, or top and bottom. Clean, confident lines with correct proportions; the app adds the hand-drawn feel. No letters, numbers, text or symbols. Each label is a short generic part name and never contains the secret word or a synonym. Optionally give a part a "color" of "blue", "yellow", "green", "red" or "brown" when the real colour really helps recognition (blue water, a yellow sun, green leaves, a red apple); most parts need none and then stay in the default ink.`;
 
 /** The JSON object in a model reply, even when the model wrote a sentence or a code fence around it. */
 function jsonPart(text) {
@@ -119,16 +122,16 @@ export async function handleSketch(request, env = process.env) {
               : follow
               ? `Strokes drawn so far (JSON): ${JSON.stringify(drawn)}\nThe player's instruction: "${adjust}".\nDraw this step.`
               : adapt
-              ? `Secret word: "${word}".\nStrokes drawn so far (JSON): ${JSON.stringify(drawn)}\nWrong guesses so far: ${guesses.join(", ") || "none"}.\nGuesser asked for: ${adjust || "nothing specific"}.\nAdd the next part.`
+              ? `Secret word: "${word}".\nThe existing drawing spans ${box(drawn)}.\nStrokes drawn so far (JSON): ${JSON.stringify(drawn)}\nWrong guesses so far: ${guesses.join(", ") || "none"}.\nGuesser asked for: ${adjust || "nothing specific"}.\nAdd the next part.`
               : `Secret word: "${word}". Draw it ${STYLES[Math.floor(Math.random() * STYLES.length)]}.`,
           },
         ],
         temperature: 1,
         max_tokens: adapt ? 700 : 4000,
-        reasoning: /haiku|flash|mini/.test(model) ? { enabled: false } : { effort: "low" },
+        reasoning: /haiku|flash|mini/.test(model) ? { enabled: false } : { effort: adapt ? "minimal" : "low" }, // Sonnet 5.5 cannot turn reasoning off
         response_format: { type: "json_object" },
       }),
-      signal: AbortSignal.timeout(turn ? 9_000 : adapt ? 6_000 : 15_000),
+      signal: AbortSignal.timeout(adapt ? 9_000 : 20_000),
     });
     if (!response.ok) {
       console.error(`sketch: OpenRouter ${response.status}`);
