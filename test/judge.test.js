@@ -14,3 +14,18 @@ test("wrong and close", () => {
   assert.equal(judgeGuess("", "cat"), "wrong");
   assert.equal(judgeGuess("umbrela", "umbrella"), "correct");
 });
+
+import { guessCandidates, isGuess } from "../src/judge.js";
+test("backlog table: negation, substring, corrections, or", () => {
+  assert.equal(judgeGuess("Cat!", "cat"), "correct");
+  assert.equal(judgeGuess("Is it a cat?", "cat"), "correct");
+  assert.equal(judgeGuess("Kitten?", "cat"), "wrong");
+  assert.equal(judgeGuess("kitten", "cat", ["kitten"]), "correct");
+  assert.notEqual(judgeGuess("Caterpillar", "cat"), "correct");
+  assert.equal(judgeGuess("It's not a cat", "cat"), "wrong");
+  assert.equal(isGuess("it's not a cat"), false);
+  assert.equal(judgeGuess("I thought cat, but now dog", "cat"), "wrong");
+  assert.equal(judgeGuess("I thought dog, but now cat", "cat"), "correct");
+  assert.equal(judgeGuess("cat or dog", "cat"), "correct");
+  assert.deepEqual(guessCandidates("cat or dog"), ["cat", "dog"]);
+});

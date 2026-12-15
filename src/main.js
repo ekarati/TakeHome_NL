@@ -1,141 +1,171 @@
-// The game: rounds, timer, referee, and the bridge between the shared canvas and
-// the persona. The app owns the truth (words, verdicts, score); the persona is
-// told about it through tool results and appends.
-import { createCanvas, PERSONA_COLOR } from "./canvas.js";
+// Draw Me Something: wiring. The app owns the truth (words, verdicts, score,
+// timer); the persona is told about it through tool results and appends.
+//   rules.js     pure scoring + the single round-ending path (tested)
+//   attention.js when Mira looks at the canvas (tested)
+//   drawing.js   Mira's drawing batches, cancelled by round id
+//   tools.js     validated persona tools
+//   session.js   the Nuance call and its plain-language errors
+import { createCanvas } from "./canvas.js";
 import { createSession, explain, explainEnd, micProblem } from "./session.js";
-import { judgeGuess, mentionsWord, guessPoints, DRAWER_BONUS } from "./judge.js";
+import { judgeGuess, mentionsWord, isGuess } from "./judge.js";
 import { PLAYER_WORDS, FALLBACK_WORDS, LIVE_WORDS, pick, aliasesFor } from "./words.js";
 import { normalizeSketch } from "./sketch-schema.js";
+import { createGame, roundId, finalizeRound, winner, highlights, MODES, ROUND_SECONDS, TEAM_GOAL } from "./game/rules.js";
+import { createAttention } from "./game/attention.js";
+import { createDrawing } from "./game/drawing.js";
+import { createTools } from "./tools.js";
 import fallbackSketches from "./data/fallback-sketches.json";
 
-const ROUND_SECONDS = 60;
-const LOOK_EVERY_MS = 7000; // the persona looks at the player's drawing on a fixed beat
-const ROUNDS = ["you", "mira", "you", "mira"];
-
 const $ = (id) => document.getElementById(id);
-const el = {
-  intro: $("intro"), game: $("game"), end: $("end"),
-  start: $("start"), video: $("avatar-video"), audio: $("avatar-audio"),
-  hostOverlay: $("host-overlay"), hostOverlayText: $("host-overlay-text"), speaking: $("speaking"),
-  callStatus: $("call-status"), micToggle: $("mic-toggle"), volume: $("volume"),
-  restart: $("restart"), hangup: $("hangup"), youStatus: $("you-status"),
-  roundNum: $("round-num"), roundRole: $("round-role"), word: $("word"),
-  timer: $("timer"), timerFill: $("timer-fill"), timerText: $("timer-text"),
-  canvas: $("canvas"), pen: $("pen"), banner: $("canvas-banner"), interstitial: $("interstitial"),
-  toolbar: $("toolbar"), undo: $("undo"), clear: $("clear"), look: $("done-drawing"),
-  scoreYou: $("score-you"), scoreMira: $("score-mira"), scorecard: $("scorecard"), feed: $("feed"),
-  guessForm: $("guess-form"), guessInput: $("guess-input"), guessSend: $("guess-send"),
-  notice: $("notice"), noticeTitle: $("notice-title"), noticeBody: $("notice-body"), noticeActions: $("notice-actions"),
-  endTitle: $("end-title"), endScores: $("end-scores"), recap: $("recap"), again: $("again"), leave: $("leave"), endNote: $("end-note"),
-  takeover: $("takeover"), takeHere: $("take-here"), commit: $("commit"),
-};
-
+const el = Object.fromEntries(
+  ["intro","game","end","start","host-cancel","avatar-video","avatar-audio","host-overlay","host-overlay-text","caption","call-status","activity","activity-text",
+   "mic-toggle","captions-toggle","sfx-toggle","volume","restart","hangup","you-status","round-num","round-role","word","timer","timer-fill","timer-text",
+   "canvas","canvas-wrap","pen","point-ring","point-note","canvas-banner","toast","toast-text","toast-action","interstitial","toolbar","undo","redo","clear",
+   "ask-look","hold","hint","give-up","scoreboard","scorecard","feed","guess-form","guess-input","guess-send","notice","notice-title","notice-body","notice-actions",
+   "end-eyebrow","end-title","end-scores","highlights","recap","again","switch-mode","leave","end-note","takeover","take-here","commit","sr-status"]
+    .map((id) => [id.replace(/-([a-z])/g, (_, c) => c.toUpperCase()), $(id)]),
+);
 el.commit.textContent = typeof __COMMIT__ === "string" ? __COMMIT__ : "dev";
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------------------------------------------------------------- preferences
+
+const prefs = (() => {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem("dms-prefs") ?? "{}"); } catch { /* ignore */ }
+  const p = { mode: "versus", volume: 0.9, captions: true, sfx: true, ...saved };
+  if (!MODES[p.mode]) p.mode = "versus";
+  return {
+    ...p,
+    save() { try { localStorage.setItem("dms-prefs", JSON.stringify({ mode: this.mode, volume: this.volume, captions: this.captions, sfx: this.sfx })); } catch { /* private mode */ } },
+  };
+})();
 
 // ---------------------------------------------------------------- state
 
-const game = {
-  phase: "intro", // intro | warmup | between | round | over
-  index: -1,
-  rounds: [],
-  scores: { you: 0, mira: 0 },
-  round: null,
-  greeted: false,
-};
-const call = { micAllowed: true, micMuted: false, personaSpeaking: false, userSpeaking: false, reply: "", startAttempts: 0, wantLive: false };
+let game = createGame(prefs.mode);
+let transition = 0; // bumped on pause/restart so stale awaits give up
+const call = { micAllowed: true, micMuted: false, personaSpeaking: false, userSpeaking: false, reply: "", startAttempts: 0, wantLive: false, lastAudioDoneAt: 0, lookUntil: 0, pointUntil: 0, captionTimer: 0 };
 
-const board = createCanvas({ canvas: el.canvas, pen: el.pen, onStroke: () => updateLookButton() });
+const attention = createAttention();
+const board = createCanvas({ canvas: el.canvas, pen: el.pen, onChange: onBoardChange });
+const drawing = createDrawing({ board, isLive: (id) => game.round?.id === id && game.phase === "round" && !game.round.final, speed: reducedMotion ? 50 : 0.24 });
+const session = createSession({ video: el.avatarVideo, audio: el.avatarAudio, onChange: handleCallEvent, onInterfaceEvent: handleInterfaceEvent, onToolCall: handleToolCall });
 
-// ---------------------------------------------------------------- tiny ui helpers
+// ---------------------------------------------------------------- small UI helpers
 
 function show(screen) {
   for (const s of [el.intro, el.game, el.end]) s.hidden = s !== screen;
+  window.scrollTo(0, 0);
 }
-
-function setStatus(text, tone) {
-  el.callStatus.textContent = text;
-  el.callStatus.dataset.tone = tone;
-}
-
-function hostOverlay(text) {
+function announce(text) { el.srStatus.textContent = text; }
+function setStatus(text, tone) { el.callStatus.textContent = text; el.callStatus.dataset.tone = tone; }
+function hostOverlay(text, { cancel = false } = {}) {
   el.hostOverlay.hidden = !text;
   if (text) el.hostOverlayText.textContent = text;
+  el.hostCancel.hidden = !cancel;
 }
+function youStatus(text) { el.youStatus.textContent = text ?? ""; }
 
 function notice(problem, actions = []) {
-  if (!problem) {
-    el.notice.hidden = true;
-    return;
-  }
+  if (!problem) { el.notice.hidden = true; return; }
   el.noticeTitle.textContent = problem.title;
   el.noticeBody.textContent = problem.body;
-  el.noticeActions.replaceChildren(
-    ...actions.map(([label, fn, primary]) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = `btn ${primary ? "btn-primary" : "btn-ghost"}`;
-      b.textContent = label;
-      b.addEventListener("click", fn);
-      return b;
-    }),
-  );
+  el.noticeActions.replaceChildren(...actions.map(([label, fn, primary]) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `btn ${primary ? "btn-primary" : "btn-ghost"}`;
+    b.textContent = label;
+    b.addEventListener("click", fn);
+    return b;
+  }));
   el.notice.hidden = false;
+  el.noticeActions.querySelector("button")?.focus({ preventScroll: true });
 }
 
 function banner(text, tone = "info", ms = 0) {
-  el.banner.textContent = text ?? "";
-  el.banner.dataset.tone = tone;
-  el.banner.hidden = !text;
+  el.canvasBanner.textContent = text ?? "";
+  el.canvasBanner.dataset.tone = tone;
+  el.canvasBanner.hidden = !text;
   clearTimeout(banner.t);
-  if (text && ms) banner.t = setTimeout(() => (el.banner.hidden = true), ms);
+  if (text && ms) banner.t = setTimeout(() => (el.canvasBanner.hidden = true), ms);
 }
 
-function youStatus(text) {
-  el.youStatus.textContent = text ?? "";
+function toast(text, actionLabel, onAction) {
+  if (!text) { el.toast.hidden = true; return; }
+  el.toastText.textContent = text;
+  el.toastAction.textContent = actionLabel ?? "";
+  el.toastAction.hidden = !actionLabel;
+  el.toastAction.onclick = onAction ?? null;
+  el.toast.hidden = false;
 }
+
+function interstitial(title, body, tone = "none") {
+  el.interstitial.dataset.tone = tone;
+  const box = document.createElement("div");
+  const strong = document.createElement("strong");
+  strong.textContent = title;
+  const p = document.createElement("p");
+  p.textContent = body;
+  box.append(strong, p);
+  el.interstitial.replaceChildren(box);
+  el.interstitial.hidden = false;
+}
+
+// Tiny sound effects (WebAudio, no assets). Off with the Sound button.
+const sfx = (() => {
+  let ac = null;
+  const NOTES = { correct: [[660, 0], [880, 0.11], [1175, 0.22]], close: [[520, 0]], wrong: [[180, 0]], end: [[392, 0], [330, 0.14]], start: [[523, 0], [659, 0.1]] };
+  return (kind) => {
+    if (!prefs.sfx) return;
+    try {
+      ac ??= new AudioContext();
+      for (const [f, at] of NOTES[kind] ?? []) {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = kind === "wrong" ? "triangle" : "sine";
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, ac.currentTime + at);
+        g.gain.exponentialRampToValueAtTime(0.12, ac.currentTime + at + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + at + 0.2);
+        o.connect(g).connect(ac.destination);
+        o.start(ac.currentTime + at);
+        o.stop(ac.currentTime + at + 0.22);
+      }
+    } catch { /* audio blocked: fine */ }
+  };
+})();
 
 // ---------------------------------------------------------------- session wiring
 
-const session = createSession({
-  video: el.video,
-  audio: el.audio,
-  onChange: handleCallEvent,
-  onInterfaceEvent: handleInterfaceEvent,
-  onToolCall: handleToolCall,
-});
-
-function handleCallEvent(event, c) {
+function handleCallEvent(event) {
   switch (event.type) {
     case "state-changed":
       if (event.state === "connecting") setStatus("Connecting", "wait");
-      if (event.state === "queued") {
-        setStatus("Waiting for a seat", "wait");
-        hostOverlay("Lots of players right now. Waiting for a free seat…");
-      }
+      if (event.state === "queued") { setStatus("Waiting for a seat", "wait"); hostOverlay("Lots of players right now. Waiting for a free seat…", { cancel: true }); }
       if (event.state === "connected") setStatus("Live", "ok");
       break;
     case "avatar-preparing":
-      hostOverlay("Mira is getting ready. This can take up to 30 seconds.");
+      hostOverlay("Mira is getting ready. This can take up to 30 seconds.", { cancel: true });
       break;
     case "join-slow":
-      hostOverlay("Still connecting, slower than usual. A VPN or privacy extension can block video calls.");
+      hostOverlay("Still connecting, slower than usual. A VPN or privacy extension can block video calls.", { cancel: true });
       break;
     case "avatar-ready":
     case "avatar-presented":
       hostOverlay(null);
-      el.video.muted = false;
+      el.avatarVideo.muted = false;
       if (event.type === "avatar-presented") onPersonaReady();
       break;
     case "speaking-changed":
       if (event.participant === "avatar") {
         call.personaSpeaking = event.isSpeaking;
-        el.speaking.hidden = !event.isSpeaking;
-        if (event.isSpeaking) call.reply = "";
+        if (event.isSpeaking) { call.reply = ""; el.caption.textContent = ""; }
+        else call.captionTimer = setTimeout(() => (el.caption.hidden = true), 2500);
       } else {
         call.userSpeaking = event.isSpeaking;
-        if (!call.micMuted && call.micAllowed) youStatus(event.isSpeaking ? "Mira hears you…" : "");
       }
+      updateActivity();
       break;
     case "mic-silent-changed":
       youStatus(event.silent ? "No sound is reaching Mira from your microphone. Check it isn't muted on your device, or type your guesses." : "");
@@ -146,15 +176,9 @@ function handleCallEvent(event, c) {
       syncMicUi();
       break;
     case "network-changed":
-      if (event.quality === "lost") {
-        setStatus("Connection lost", "bad");
-        banner("Your connection dropped. Trying to get it back…", "warn");
-      } else if (event.quality === "poor") {
-        setStatus("Weak connection", "warn");
-      } else {
-        setStatus("Live", "ok");
-        if (el.banner.dataset.tone === "warn") banner(null);
-      }
+      if (event.quality === "lost") { setStatus("Connection lost", "bad"); banner("Your connection dropped. Trying to get it back…", "warn"); }
+      else if (event.quality === "poor") setStatus("Weak connection", "warn");
+      else { setStatus("Live", "ok"); if (el.canvasBanner.dataset.tone === "warn") banner(null); }
       break;
     case "link-poor":
       banner("Your connection has been weak for a while, so Mira may stutter.", "warn", 6000);
@@ -165,16 +189,27 @@ function handleCallEvent(event, c) {
   }
 }
 
+function transcriptOf(event) {
+  return String(event.transcript ?? event.text ?? event.content ?? "");
+}
+const judgedEvents = new Map(); // input transcript event id -> verdict, so corrections never double count
+let loggedShape = false;
+
 function handleInterfaceEvent(event) {
   if (event.type === "session.output_transcript.delta") {
     call.reply += String(event.delta ?? "");
-    // Backup referee: a correct word said out loud counts as Mira's guess.
+    clearTimeout(call.captionTimer);
+    el.caption.textContent = call.reply.slice(-170);
+    el.caption.hidden = !prefs.captions;
+    // Backup referee: Mira saying the word out loud counts as her guess (the app still decides).
     const r = game.round;
-    if (game.phase === "round" && r?.who === "you" && !r.solved && mentionsWord(call.reply, r.word, r.aliases)) {
-      solveRound("mira", { deferred: { text: r.word, via: "said out loud" } });
-    }
+    if (live(r) && r.role === "human" && !r.holding && mentionsWord(call.reply, r.word, r.aliases)) solve(r, "ai", r.word, "said out loud");
   }
-  if (event.type === "session.input_transcript.done") onPlayerSpoke(String(event.transcript ?? event.text ?? ""));
+  if (event.type === "session.output_audio.done") call.lastAudioDoneAt = Date.now();
+  if (event.type === "session.input_transcript.done") {
+    if (import.meta.env?.DEV && !loggedShape) { loggedShape = true; console.info("input_transcript.done shape", Object.keys(event)); }
+    onPlayerSpoke(transcriptOf(event), event);
+  }
   if (event.type === "error") console.warn("Nuance Live error event", event.error ?? event);
 }
 
@@ -183,35 +218,41 @@ async function connect() {
   call.wantLive = true;
   notice(null);
   setStatus("Connecting", "wait");
-  hostOverlay("Calling Mira…");
+  hostOverlay("Calling Mira…", { cancel: true });
   try {
     await session.start({ micAllowed: call.micAllowed });
     call.startAttempts = 0;
-    if (!session.live && call.wantLive && game.phase !== "over") {
-      // connect() resolved but the server ended the session while joining.
-      setStatus("Not connected", "bad");
-    }
+    if (!session.live && call.wantLive && game.phase !== "over") setStatus("Not connected", "bad");
   } catch (error) {
     console.warn("start failed", error);
+    if (!call.wantLive) return; // the player cancelled
     const problem = explain(error);
     setStatus("Not connected", "bad");
     hostOverlay("Mira isn't here right now.");
     if (problem.retry === "mic") {
       call.micAllowed = false;
       syncMicUi();
-      notice(problem, [["Try again without mic", connect, true]]);
+      notice(problem, [["Try mic again", retryMic, true], ["Play by typing", connectWithoutMic]]);
       return;
     }
     if (problem.retry === "auto" && call.startAttempts < 3) {
       call.startAttempts++;
-      const wait = Math.min(problem.wait ?? 5, 20);
-      notice({ title: problem.title, body: `${problem.body} Next try in ${wait} seconds (attempt ${call.startAttempts + 1} of 4).` }, [["Stop trying", stopTrying]]);
-      connect.timer = setTimeout(() => call.wantLive && connect(), wait * 1000);
+      const secs = Math.min(problem.wait ?? 5, 20);
+      notice({ title: problem.title, body: `${problem.body} Next try in ${secs} seconds (attempt ${call.startAttempts + 1} of 4).` }, [["Stop trying", stopTrying]]);
+      connect.timer = setTimeout(() => call.wantLive && connect(), secs * 1000);
       return;
     }
     call.startAttempts = 0;
     notice(problem, problem.retry === "none" ? [] : [["Try again", connect, true]]);
   }
+}
+
+/** The SDK failed on the microphone itself: keep the game playable by typing, and say so honestly. */
+function connectWithoutMic() {
+  notice({ title: "Playing without a microphone", body: "Mira can't hear you in this browser right now, so type your guesses in the box. She can still see your drawing and talk to you." }, [["OK", () => notice(null), true]]);
+  hostOverlay("Mira can only join with a working microphone in this browser. You can still practise on the canvas, or fix the microphone and press Try mic.");
+  setStatus("Not connected", "bad");
+  syncMicUi();
 }
 
 function stopTrying() {
@@ -221,31 +262,54 @@ function stopTrying() {
   notice({ title: "Stopped trying", body: "Mira isn't connected. Press Try again whenever you're ready." }, [["Try again", connect, true]]);
 }
 
+el.hostCancel.addEventListener("click", async () => {
+  call.wantLive = false;
+  clearTimeout(connect.timer);
+  transition++;
+  await session.stop();
+  game.phase = "lobby";
+  notice(null);
+  show(el.intro);
+  el.start.disabled = false;
+  el.start.textContent = "Start the game";
+  announce("Cancelled. Back at the start screen.");
+});
+
 function onPersonaReady() {
   syncMicUi();
-  if (!call.micAllowed) session.conversation?.user.muteAudio().catch(() => {});
-  else if (call.micMuted) session.conversation?.user.muteAudio().catch(() => {});
+  if (call.micMuted || !call.micAllowed) session.conversation?.user.muteAudio().catch(() => {});
+  sfx("start");
+  const framing = game.mode === "team"
+    ? "This is a team game: you and the player are partners against the clock. They need to solve 3 of the 4 words together. Encourage, plan and celebrate together."
+    : "This is a versus game: you and the player are friendly rivals and the highest score wins. Tease gently and celebrate good play.";
   if (game.phase === "warmup") {
-    session.send({
-      type: "response.create",
-      response: { instructions: "Greet the player in one short, warm sentence: you are Mira, their AI host. Then say round one is starting: they draw, you guess." },
-    });
-    setTimeout(() => game.phase === "warmup" && nextRound(), 2500);
-  } else if (game.phase === "round" || game.phase === "between") {
-    // Reconnected mid-game: brief the persona and replay this round from the start.
-    session.append("thinking", `The call dropped and the player reconnected. The score is player ${game.scores.you}, Mira ${game.scores.mira}. The current round restarts now.`);
+    session.append("thinking", framing);
+    session.send({ type: "response.create", response: { instructions: `Greet the player in one short, warm sentence: you are Mira, their AI host. Then say, in a few words, that you two are ${game.mode === "team" ? "teaming up" : "going head to head"} and round one is starting: they draw, you guess.` } });
+    const t = transition;
+    setTimeout(() => t === transition && game.phase === "warmup" && nextRound(), 2800);
+  } else if (game.phase === "paused") {
+    session.append("thinking", `${framing} The call dropped and the player reconnected. ${scoreLine()} The current round restarts now.`);
     session.send({ type: "response.create", response: { instructions: "Welcome the player back in one short sentence and say the round is restarting." } });
-    startRound(game.index, { restart: true });
+    const entry = game.rounds[game.index];
+    const resume = entry?.result ? game.index + 1 : game.index;
+    resume >= game.rounds.length ? finishGame() : startRound(resume, { restart: true });
   } else if (game.phase === "over") {
     session.send({ type: "response.create", response: { instructions: "Say hi again in one short sentence and ask if they want another game." } });
   }
 }
 
+function scoreLine() {
+  return game.mode === "team"
+    ? `Team score ${game.team.score}, ${game.team.solved} of 4 solved.`
+    : `The score is player ${game.scores.you}, Mira ${game.scores.mira}.`;
+}
+
 function onCallEnded(event) {
   setStatus("Disconnected", "bad");
-  el.speaking.hidden = true;
   call.personaSpeaking = false;
+  el.caption.hidden = true;
   hostOverlay("Mira has left the call.");
+  updateActivity();
   if (!call.wantLive) return; // we hung up on purpose
   call.wantLive = false;
   pauseRound();
@@ -259,7 +323,8 @@ async function hangUp(reason) {
   await session.stop();
   setStatus("Disconnected", "bad");
   hostOverlay(reason ?? "Call ended.");
-  el.speaking.hidden = true;
+  el.caption.hidden = true;
+  updateActivity();
 }
 
 // ---------------------------------------------------------------- microphone
@@ -280,21 +345,17 @@ async function preflightMic() {
 async function retryMic() {
   notice(null);
   await preflightMic();
-  if (call.micAllowed && session.live) {
-    try {
-      await session.conversation.user.unmuteAudio();
-      call.micMuted = false;
-    } catch (error) {
-      call.micAllowed = false;
-      notice(micProblem(error?.reason), [["Try mic", retryMic, true], ["Keep typing", () => notice(null)]]);
-    }
+  if (call.micAllowed) {
+    call.micMuted = false;
+    if (session.live) await session.conversation.user.unmuteAudio().catch(() => {});
+    else if (!session.active && call.wantLive !== false) connect();
   }
   syncMicUi();
 }
 
 function syncMicUi() {
   const off = !call.micAllowed || call.micMuted;
-  el.micToggle.textContent = !call.micAllowed ? "Mic blocked" : call.micMuted ? "Unmute mic" : "Mute mic";
+  el.micToggle.textContent = !call.micAllowed ? "Mic blocked: try again" : call.micMuted ? "Unmute mic" : "Mute mic";
   el.micToggle.setAttribute("aria-pressed", String(off));
   el.micToggle.dataset.off = String(off);
   youStatus(!call.micAllowed ? "Mira can't hear you. Type your guesses in the box." : call.micMuted ? "Your mic is muted. Mira can't hear you." : "");
@@ -308,221 +369,219 @@ el.micToggle.addEventListener("click", async () => {
   syncMicUi();
 });
 
-el.volume.addEventListener("input", () => {
-  el.audio.volume = Number(el.volume.value);
-  el.audio.muted = Number(el.volume.value) === 0;
-});
+function applyVolume() {
+  el.avatarAudio.volume = prefs.volume;
+  el.avatarAudio.muted = prefs.volume === 0;
+  el.volume.value = String(prefs.volume);
+}
+el.volume.addEventListener("input", () => { prefs.volume = Number(el.volume.value); applyVolume(); prefs.save(); });
+function syncToggles() {
+  el.captionsToggle.textContent = prefs.captions ? "Captions on" : "Captions off";
+  el.captionsToggle.setAttribute("aria-pressed", String(prefs.captions));
+  el.sfxToggle.textContent = prefs.sfx ? "Sound on" : "Sound off";
+  el.sfxToggle.setAttribute("aria-pressed", String(prefs.sfx));
+  if (!prefs.captions) el.caption.hidden = true;
+}
+el.captionsToggle.addEventListener("click", () => { prefs.captions = !prefs.captions; prefs.save(); syncToggles(); });
+el.sfxToggle.addEventListener("click", () => { prefs.sfx = !prefs.sfx; prefs.save(); syncToggles(); if (prefs.sfx) sfx("start"); });
 
-// ---------------------------------------------------------------- rounds
+// ---------------------------------------------------------------- planning words and sketches
 
-function planGame() {
+function planWords() {
   const used = new Set();
-  game.rounds = ROUNDS.map((who) => {
-    const list = who === "you" ? Object.keys(PLAYER_WORDS) : Object.keys(LIVE_WORDS);
-    const word = pick(list, used);
-    used.add(word);
-    return { who, word, aliases: aliasesFor(word), sketch: null, sketchPromise: null, result: null, thumb: null };
-  });
   game.used = used;
-  game.scores = { you: 0, mira: 0 };
-  game.index = -1;
-  renderScores();
-  // Fetch Mira's first sketch now, a round ahead, so drawing starts without a wait.
-  prepareSketch(game.rounds[1]);
+  for (const entry of game.rounds) {
+    const list = entry.role === "human" ? Object.keys(PLAYER_WORDS) : Object.keys(LIVE_WORDS);
+    entry.word = pick(list, used);
+    used.add(entry.word);
+    entry.aliases = aliasesFor(entry.word);
+  }
+  prepareSketch(game.rounds[1]); // fetch Mira's first sketch a round ahead
 }
 
-function prepareSketch(round) {
-  if (!round || round.who !== "mira" || round.sketchPromise) return;
-  round.sketchPromise = fetch("/api/sketch", {
+function prepareSketch(entry) {
+  if (!entry || entry.role !== "ai" || entry.sketchPromise) return;
+  entry.sketchPromise = fetch("/api/sketch", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ word: round.word }),
+    body: JSON.stringify({ word: entry.word }),
     signal: AbortSignal.timeout(10_000),
   })
     .then((r) => (r.ok ? r.json() : null))
-    .then((data) => normalizeSketch(data?.sketch, round.word))
+    .then((data) => normalizeSketch(data?.sketch, entry.word))
     .catch(() => null)
-    .then((sketch) => {
-      round.sketch = sketch;
-      round.source = sketch ? "live" : null;
-      return sketch;
-    });
+    .then((sketch) => { entry.sketch = sketch; entry.source = sketch ? "live" : null; return sketch; });
 }
 
-/** Mira's sketch for this round: the live one if ready, else a bundled one (changing the word if needed). */
-async function sketchFor(round) {
-  prepareSketch(round);
-  const live = await Promise.race([round.sketchPromise, new Promise((r) => setTimeout(() => r(null), 2500))]);
+/** Mira's sketch: the live one if ready, else a bundled one (swapping the word if none exists for it). */
+async function sketchFor(entry) {
+  prepareSketch(entry);
+  const live = await Promise.race([entry.sketchPromise, wait(2500).then(() => null)]);
   if (live) return live;
-  let word = round.word;
-  if (!fallbackSketches[word]) {
-    word = pick(Object.keys(FALLBACK_WORDS), game.used);
+  if (!fallbackSketches[entry.word]) {
+    const word = pick(Object.keys(FALLBACK_WORDS), game.used);
     game.used.add(word);
-    round.word = word;
-    round.aliases = aliasesFor(word);
+    entry.word = word;
+    entry.aliases = aliasesFor(word);
   }
-  round.source = "bundled";
-  return normalizeSketch(fallbackSketches[word], word);
+  entry.source = "bundled";
+  return normalizeSketch(fallbackSketches[entry.word], entry.word);
 }
+
+// ---------------------------------------------------------------- rounds
+
+const live = (r) => !!r && game.round === r && game.phase === "round" && !r.final && !r.pending;
 
 function nextRound() {
   const index = game.index + 1;
-  if (index >= game.rounds.length) return finishGame();
-  startRound(index);
+  index >= game.rounds.length ? finishGame() : startRound(index);
 }
 
 async function startRound(index, { restart = false } = {}) {
+  const t = ++transition;
   game.index = index;
-  const round = game.rounds[index];
+  game.attempt = restart ? game.attempt + 1 : 0;
+  const entry = game.rounds[index];
+  entry.result = null;
   game.phase = "between";
   clearInterval(game.tick);
-  board.cancelAnimation();
+  drawing.cancel();
   board.setEnabled(false);
+  toast(null);
   el.feed.replaceChildren();
+  setHud(null);
   renderScores();
-  const mine = round.who === "you";
+  const mine = entry.role === "human";
   el.roundNum.textContent = `Round ${index + 1} of ${game.rounds.length}`;
   el.roundRole.textContent = mine ? "You draw · Mira guesses" : "Mira draws · you guess";
   el.word.replaceChildren();
   setTimer(ROUND_SECONDS, ROUND_SECONDS);
-
-  interstitial(
-    restart ? "Replaying this round" : `Round ${index + 1} of ${game.rounds.length}`,
-    mine ? "Your turn to draw. Mira will guess." : "Mira draws. Say or type your guesses.",
-  );
-  const sketch = mine ? null : await sketchFor(round);
+  interstitial(restart ? "Replaying this round" : `Round ${index + 1} of ${game.rounds.length}`, mine ? "Your turn to draw. Mira will guess." : "Mira draws. Say or type your guesses.");
+  announce(`Round ${index + 1} of ${game.rounds.length}. ${mine ? "You draw." : "Mira draws."}`);
+  const sketch = mine ? null : await sketchFor(entry);
   prepareSketch(game.rounds[index + 2]);
-  await wait(reducedMotion ? 1200 : 2600);
-  if (game.index !== index || game.phase !== "between") return;
+  await wait(reducedMotion ? 1000 : 2200);
+  if (t !== transition) return;
   el.interstitial.hidden = true;
 
   board.clear();
-  game.round = {
-    ...round,
-    sketch,
-    startedAt: Date.now(),
-    deadline: Date.now() + ROUND_SECONDS * 1000,
-    solved: false,
-    leaked: false,
-    guesses: [],
-    partIndex: 0,
-    drawing: Promise.resolve(),
-    lastDrawAt: Date.now(),
-    nudges: 0,
-    lookAt: 0,
-    lookVersion: -1,
-    lookPending: false,
-    hints: [],
+  attention.reset();
+  const startedAt = Date.now();
+  const r = {
+    id: roundId(game), index, role: entry.role, word: entry.word, aliases: entry.aliases, sketch,
+    startedAt, deadline: startedAt + ROUND_SECONDS * 1000,
+    hintsUsed: 0, leaked: false, final: false, pending: false,
+    guesses: [], wrong: [], holding: false, hints: [], autoHints: [],
+    lastDrawAt: startedAt, nudges: 0, announced: new Set(), giveUpTimer: 0,
   };
+  game.round = r;
   game.phase = "round";
-
+  setHud(r);
   if (mine) {
     board.setEnabled(true);
-    showSecretWord(round.word);
-    el.look.hidden = false;
+    showSecretWord(r.word);
     setGuessing(false);
-    banner(index === 0 ? "Draw your word here. No letters or numbers! Mira looks every few seconds." : "Draw your word. Mira looks every few seconds.", "info", 5000);
+    banner(index === 0 ? "Draw your word here. No letters or numbers! Mira looks when you pause." : "Draw your word. Mira looks when you pause.", "info", 5000);
     session.append("instructions", `Round ${index + 1} of 4 starts now. The player is drawing a secret word that you do not know. Cheer them on in a few words, then stay quiet until you are asked to look at the canvas.`);
   } else {
-    el.look.hidden = true;
-    showBlanks(round.word, []);
+    showBlanks(r);
     setGuessing(true);
+    drawing.begin(r.id, r.word, sketch);
     banner(call.micAllowed && !call.micMuted ? "Say your guesses out loud, or type them below." : "Type your guesses below.", "info", 5000);
-    session.append("instructions", `Round ${index + 1} of 4 starts now and it is your turn to draw. Your secret word is "${round.word}". Never say, spell or rhyme it. Call draw_next_part now and keep calling it until your sketch is finished, describing the shapes in a few words as you go.`);
+    session.append("instructions", `Round ${index + 1} of 4 starts now and it is your turn to draw. Your secret word is "${r.word}". Never say, spell or rhyme it. Call draw_next_part now and keep calling it until your sketch is finished, saying only a few playful words between calls and never describing or naming what you draw.`);
   }
-  game.tick = setInterval(tick, 500);
+  game.tick = setInterval(tick, 250);
 }
 
 function pauseRound() {
+  transition++;
   if (game.phase !== "round" && game.phase !== "between") return;
   clearInterval(game.tick);
+  clearTimeout(game.round?.giveUpTimer);
+  drawing.cancel();
   board.cancelAnimation();
   board.setEnabled(false);
   el.interstitial.hidden = true;
-  game.phase = "between";
+  toast(null);
+  game.phase = "paused";
+  setGuessing(false);
   banner("Paused while Mira is away. Reconnect to replay this round.", "warn");
 }
 
 function tick() {
   const r = game.round;
-  if (game.phase !== "round" || !r) return;
-  const left = Math.max(0, (r.deadline - Date.now()) / 1000);
+  if (!live(r)) return;
+  const now = Date.now();
+  const left = Math.max(0, (r.deadline - now) / 1000);
   setTimer(left, ROUND_SECONDS);
-  if (r.solved) return;
-  if (left <= 0) return endRound(null);
+  for (const mark of [30, 10]) if (left <= mark && !r.announced.has(mark)) { r.announced.add(mark); announce(`${mark} seconds left`); }
+  if (left <= 0) return endRound(r, { type: "timeout" });
 
-  if (r.who === "you") {
-    // Fixed-beat looking: only when there is something new to see and nobody is mid-sentence.
-    if (r.lookPending && Date.now() - r.lookAt > 15000) r.lookPending = false;
-    if (!r.lookPending && !board.isEmpty && board.version !== r.lookVersion && Date.now() - r.lookAt >= LOOK_EVERY_MS && !call.personaSpeaking && !call.userSpeaking) {
-      askToLook();
-    }
+  if (r.role === "human") {
+    const decision = attention.decide({ speaking: call.personaSpeaking || call.userSpeaking, held: r.holding });
+    if (decision) nudgeLook(decision);
   } else {
-    // Hints: reveal letters as time runs down.
     const used = 1 - left / ROUND_SECONDS;
     const wanted = used > 0.75 ? 2 : used > 0.45 ? 1 : 0;
     const letters = r.word.replace(/ /g, "").length;
-    if (r.hints.length < Math.min(wanted, letters > 3 ? 2 : 1)) {
-      const candidates = [...r.word].map((ch, i) => i).filter((i) => r.word[i] !== " " && !r.hints.includes(i));
-      r.hints.push(candidates[Math.floor(Math.random() * candidates.length)]);
-      showBlanks(r.word, r.hints);
-    }
-    // If the persona stops drawing with parts left, nudge it, then draw for it.
-    const partsLeft = r.sketch.parts.length - r.partIndex;
-    if (partsLeft > 0 && !r.busy && Date.now() - r.lastDrawAt > 9000) {
-      if (r.nudges < 2) {
-        r.nudges++;
-        r.lastDrawAt = Date.now();
+    if (r.autoHints.length < Math.min(wanted, letters > 3 ? 2 : 1)) { revealLetter(r, r.autoHints); showBlanks(r); }
+    // Guarantee: if Mira stalls, nudge her once per stall, then the app draws the next batch for her.
+    const stalled = now - r.lastDrawAt;
+    const first = drawing.batches === 0;
+    const wantsMore = drawing.partsLeft > 0 || drawing.hasNewWrong(r.wrong);
+    if (!drawing.busy && wantsMore) {
+      if (stalled > (first ? 4500 : 3500) && r.nudgedFor !== r.lastDrawAt) {
+        r.nudgedFor = r.lastDrawAt;
         session.append("instructions", "Keep drawing: call draw_next_part now.");
-      } else {
-        r.lastDrawAt = Date.now();
-        drawNextPart("app").then(() => banner("Mira's drawing tool was slow, so the game drew the next part for her.", "info", 4000));
+      } else if (stalled > (first ? 7000 : 6000)) {
+        r.lastDrawAt = now;
+        drawing.next({ wrongGuesses: r.wrong }).then((res) => { if (res.status === "completed") r.lastDrawAt = Date.now(); });
       }
     }
   }
+  updateActivity();
 }
 
-function askToLook() {
-  const r = game.round;
-  r.lookPending = true;
-  r.lookAt = Date.now();
-  session.append("instructions", "Look at the canvas now with look_at_canvas, react in a few words to what you see, and send one guess with submit_guess.");
+function nudgeLook({ reason, revision, strokes }) {
+  attention.markNudged();
+  call.lookUntil = Date.now() + 5000;
+  session.append("thinking", `The canvas changed (revision ${revision}, ${strokes} new stroke${strokes === 1 ? "" : "s"} since you last looked; reason: ${reason}).`);
+  session.append("instructions", "Inspect the canvas now, react in a few words to what you really see, and send one guess with submit_guess unless you already guessed everything that fits.");
 }
 
-el.look.addEventListener("click", () => {
-  const r = game.round;
-  if (game.phase !== "round" || r?.who !== "you" || r.lookPending) return;
-  if (board.isEmpty) return banner("Draw something first, then ask Mira to look.", "info", 3000);
-  askToLook();
-  banner("Mira is looking…", "info", 2500);
-});
-
-function updateLookButton() {
-  el.look.disabled = board.isEmpty;
+function onBoardChange(kind) {
+  attention.onChange(kind);
+  updateToolbar();
 }
 
-/** Draws the next part of Mira's sketch, one part at a time even if calls overlap. */
-function drawNextPart(by = "persona") {
-  const r = game.round;
-  const job = r.drawing.then(async () => {
-    if (game.round !== r || game.phase !== "round" || r.solved) return { round_over: true };
-    const part = r.sketch.parts[r.partIndex];
-    if (!part) return { parts_left: 0 };
-    r.partIndex++;
-    r.busy = true;
-    await board.drawPart(part, { speed: reducedMotion ? 50 : 0.55 });
-    r.busy = false;
-    r.lastDrawAt = Date.now();
-    return { drawn: part.label, parts_left: r.sketch.parts.length - r.partIndex, by };
-  });
-  r.drawing = job.catch(() => {});
-  return job;
+function revealLetter(r, bucket) {
+  const open = [...r.word].map((ch, i) => i).filter((i) => r.word[i] !== " " && !r.hints.includes(i));
+  if (!open.length) return false;
+  const i = open[Math.floor(Math.random() * open.length)];
+  r.hints.push(i);
+  bucket.push(i);
+  return true;
 }
 
-function onPlayerSpoke(text) {
+// ---------------------------------------------------------------- guessing
+
+function recordGuess(r, who, text, verdict, via) {
+  r.guesses.push(text);
+  if (verdict !== "correct") r.wrong.push(text);
+  addFeed(who, text, verdict, via);
+  sfx(verdict === "correct" ? "correct" : verdict === "close" ? "close" : "wrong");
+  announce(`${who === "you" ? "You" : "Mira"} guessed ${text}: ${VERDICT_TEXT[verdict]}.`);
+}
+
+function judge(text, r) {
+  return judgeGuess(text, r.word, r.aliases);
+}
+
+function onPlayerSpoke(text, event) {
   const r = game.round;
-  if (!text || game.phase !== "round" || !r || r.solved) return;
-  if (r.who === "you") {
+  if (!text.trim() || !live(r)) return;
+  if (event?.replaces_event_id && judgedEvents.get(event.replaces_event_id) === "correct") return;
+  if (r.role === "human") {
     if (!r.leaked && mentionsWord(text, r.word, r.aliases)) {
       r.leaked = true;
       banner("You said your word out loud! Mira heard it, so her guess won't score this round.", "warn", 6000);
@@ -530,26 +589,26 @@ function onPlayerSpoke(text) {
     }
     return;
   }
-  const words = text.trim().split(/\s+/);
-  if (words.length > 8) {
-    // Long sentences are chat, unless they contain the answer.
-    if (judgeGuess(text, r.word, r.aliases) !== "correct") return;
-  }
-  playerGuess(text, "voice");
+  if (!isGuess(text)) return; // chat, or a guess the player ruled out themselves
+  if (text.trim().split(/\s+/).length > 9 && judge(text, r) !== "correct") return; // long chatter is not a guess
+  const verdict = playerGuess(text, "voice");
+  if (event?.event_id) judgedEvents.set(event.event_id, verdict);
 }
 
 function playerGuess(text, via) {
   const r = game.round;
-  if (game.phase !== "round" || r?.who !== "mira" || r.solved) return;
+  if (!live(r) || r.role !== "ai") return "wrong";
   const guess = text.trim().slice(0, 60);
-  if (!guess) return;
-  const verdict = judgeGuess(guess, r.word, r.aliases);
-  r.guesses.push(guess);
-  addFeed("you", guess, verdict, via);
-  if (verdict === "correct") return solveRound("you");
+  if (!guess) return "wrong";
+  const verdict = judge(guess, r);
+  if (verdict === "correct") { solve(r, "human", guess, via); return verdict; }
+  recordGuess(r, "you", guess, verdict, via);
   const said = via === "typed" ? `typed the guess "${guess}"` : `said "${guess}"`;
   session.append("thinking", `The player ${said}. The app judged it ${verdict === "close" ? "close but not right" : "wrong"}. Do not say it is right.`);
-  if (via === "typed" && !call.personaSpeaking) session.send({ type: "response.create", response: { instructions: `React in a few words to the player's ${verdict === "close" ? "close" : "wrong"} guess and keep the round going.` } });
+  if (!call.personaSpeaking && !drawing.busy) {
+    session.send({ type: "response.create", response: { instructions: `React in a few words to the player's ${verdict === "close" ? "close" : "wrong"} guess, then call draw_next_part with a short adjust that makes your drawing clearer without naming anything.` } });
+  }
+  return verdict;
 }
 
 el.guessForm.addEventListener("submit", (event) => {
@@ -569,88 +628,142 @@ function afterPersonaSpeech(minMs = 1600, maxMs = 7000) {
       const t = Date.now() - start;
       if (call.personaSpeaking) quietSince = 0;
       else if (!quietSince) quietSince = Date.now();
-      if (t >= maxMs || (t >= minMs && quietSince && Date.now() - quietSince >= 700) || !session.live) {
-        clearInterval(poll);
-        resolve();
-      }
+      if (t >= maxMs || (t >= minMs && quietSince && Date.now() - quietSince >= 700) || !session.live) { clearInterval(poll); resolve(); }
     }, 120);
   });
 }
 
-function solveRound(winner, { deferred = null } = {}) {
-  const r = game.round;
-  if (r.solved) return;
-  r.solved = true;
-  const left = Math.max(0, (r.deadline - Date.now()) / 1000);
-  let points = guessPoints(left, ROUND_SECONDS);
-  if (winner === "mira" && r.leaked) points = 0;
-  game.scores[winner] += points;
-  const drawer = r.who === "you" ? "you" : "mira";
-  const bonus = points ? DRAWER_BONUS : 0;
-  game.scores[drawer] += bonus;
-  const result = { winner, points, bonus, seconds: Math.round(ROUND_SECONDS - left) };
-  if (!deferred) return endRound(result);
-  // Mira's guess is only confirmed on screen once she has finished saying it.
-  clearInterval(game.tick);
+/** A correct guess. The solve time is frozen now; Mira's is only shown once she has finished saying it. */
+function solve(r, solver, text, via) {
+  if (!live(r)) return;
+  r.pending = true;
+  const at = Date.now();
+  clearTimeout(r.giveUpTimer);
+  toast(null);
+  if (solver === "human") {
+    recordGuess(r, "you", text, "correct", via);
+    return endRound(r, { type: "solved", solver, at });
+  }
   afterPersonaSpeech().then(() => {
-    if (game.round !== r || game.phase !== "round") return;
-    addFeed("mira", deferred.text, "correct", deferred.via);
-    endRound(result);
+    if (game.round !== r || r.final) return;
+    recordGuess(r, "mira", text, "correct", via);
+    endRound(r, { type: "solved", solver, at });
   });
 }
 
-async function endRound(result) {
-  const r = game.round;
-  if (game.phase !== "round") return;
+function hint(r) {
+  if (r.role !== "ai") return { granted: false, message: "Hints only exist in the rounds where Mira draws." };
+  if (r.hintsUsed >= 2) return { granted: false, message: "No more hints this round." };
+  const revealed = revealLetter(r, []);
+  if (!revealed) return { granted: false, message: "Every letter is already shown." };
+  r.hintsUsed++;
+  showBlanks(r);
+  announce("A letter was revealed.");
+  return { granted: true, hints_used: r.hintsUsed, message: "A letter is now visible on the player's screen. Say so in a few words." };
+}
+
+function hold(r, on) {
+  r.holding = on;
+  setHud(r);
+  if (on) {
+    session.send({ type: "session.floor.hold", seconds: 90, reason: "The player asked you to wait before guessing." });
+    session.append("thinking", "The player asked you to wait. Do not guess until they say you can.");
+  } else {
+    session.send({ type: "session.floor.release" });
+    session.append("thinking", "You may guess again.");
+    attention.request();
+  }
+}
+
+function giveUp(r) {
+  if (!live(r) || r.giveUpTimer) return;
+  toast("Giving up this round in 3 seconds…", "Undo", () => { clearTimeout(r.giveUpTimer); r.giveUpTimer = 0; toast(null); });
+  r.giveUpTimer = setTimeout(() => { r.giveUpTimer = 0; toast(null); endRound(r, { type: "gave_up" }); }, 3000);
+}
+
+function pointAt(x, y, note) {
+  el.pointRing.style.left = `${x * 100}%`;
+  el.pointRing.style.top = `${y * 100}%`;
+  el.pointNote.textContent = note ?? "";
+  el.pointRing.hidden = false;
+  clearTimeout(pointAt.t);
+  pointAt.t = setTimeout(() => (el.pointRing.hidden = true), 2000);
+  call.pointUntil = Date.now() + 2000;
+}
+
+// ---------------------------------------------------------------- ending rounds
+
+function describe(entry, result, r) {
+  const team = game.mode === "team";
+  const word = entry.word;
+  const p = result.points;
+  if (result.kind === "solved") {
+    const guesser = result.solver === "human" ? "You" : "Mira";
+    if (team) return { head: `${guesser} got it in ${result.seconds}s!`, sub: `Team +${p.team}${game.team.streak >= 2 ? ` · streak ${game.team.streak}` : ""}`, tone: "win", persona: ["instructions", `The app confirmed ${result.solver === "human" ? "the player's guess" : "your guess"}: the word was "${word}". The team scored ${p.team} points${game.team.streak >= 2 ? ` and has a streak of ${game.team.streak}` : ""}. Celebrate together in one short sentence.`] };
+    if (result.solver === "human") return { head: `You got it in ${result.seconds}s!`, sub: `+${p.you} you · +${p.mira} Mira for the drawing`, tone: "win", persona: ["instructions", `The app judged the player's guess correct: the word was "${word}". They scored ${p.you} points. Celebrate with them in one short sentence.`] };
+    return result.leaked
+      ? { head: "Mira guessed it, but it doesn't score", sub: "The word was said out loud.", tone: "mira", persona: ["thinking", `Your guess "${word}" was correct, but it does not score because the player said the word out loud.`] }
+      : { head: `Mira guessed it in ${result.seconds}s`, sub: `+${p.mira} Mira · +${p.you} you for the drawing`, tone: "mira", persona: ["thinking", `The app confirmed your guess: the word was "${word}". You scored ${p.mira} points and the player got ${p.you} for the drawing.`] };
+  }
+  if (result.kind === "gave_up") return { head: "Round skipped", sub: `The word was ${word}.`, tone: "none", persona: ["instructions", `The player gave up this round. The word was "${word}". Say something kind in one short sentence.`] };
+  return { head: "Time's up", sub: `The word was ${word}.`, tone: "none", persona: ["instructions", `Time is up for this round. Nobody got it; the word was "${word}". React in one short sentence${team ? ", and keep the team spirit up" : ""}.`] };
+}
+
+async function endRound(r, outcome) {
+  if (game.round !== r) return;
+  const result = finalizeRound(game, r.id, outcome);
+  if (!result) return;
+  const t = ++transition;
   game.phase = "between";
   clearInterval(game.tick);
+  clearTimeout(r.giveUpTimer);
+  drawing.cancel();
   board.cancelAnimation();
   board.setEnabled(false);
   setGuessing(false);
-  el.look.hidden = true;
+  setHud(null);
+  toast(null);
   banner(null);
-  const round = game.rounds[game.index];
-  round.result = result ?? { winner: null, points: 0 };
-  round.word = r.word;
-  round.thumb = board.snapshot(320, 0.8);
-  round.source = r.source ?? round.source;
+  const entry = game.rounds[game.index];
+  entry.word = r.word;
+  entry.thumb = board.snapshot(320, 0.8);
+  entry.wrongGuesses = r.wrong.slice();
   renderScores();
   showWord(r.word);
-
-  const n = game.index + 1;
-  let line;
-  if (!result) {
-    line = `Time's up. The word was ${r.word}.`;
-    session.append("instructions", `Time is up for round ${n}. Nobody guessed it; the word was "${r.word}". React in one short sentence.`, { whileSpeaking: "revise" });
-  } else if (result.winner === "you") {
-    line = `You got it in ${result.seconds}s! +${result.points}`;
-    session.append("instructions", `The app judged the player's guess correct: the word was "${r.word}". They scored ${result.points} points. Celebrate in one short sentence.`, { whileSpeaking: "revise" });
-  } else {
-    line = result.points ? `Mira got it in ${result.seconds}s. +${result.points} for Mira, +${result.bonus} for your drawing` : "Mira guessed it, but it doesn't score: the word was said out loud.";
-    session.append("thinking", `The app confirmed your guess is correct. The word was "${r.word}". ${result.points ? `You scored ${result.points} points and the player got ${result.bonus} for the drawing.` : "It does not score because the player said the word out loud."}`);
-  }
-  interstitial(line, n < game.rounds.length ? "Next round coming up…" : "That was the last round.", result ? (result.winner === "you" ? "win" : "mira") : "none");
-  await wait(reducedMotion ? 2500 : 3800);
-  if (game.phase !== "between" || game.index !== n - 1) return;
+  if (result.kind !== "solved") sfx("end");
+  const d = describe(entry, result, r);
+  session.append(d.persona[0], d.persona[1], { whileSpeaking: "revise" });
+  interstitial(d.head, `${d.sub}${game.index + 1 < game.rounds.length ? " Next round coming up…" : " That was the last round."}`, d.tone);
+  announce(`${d.head} ${d.sub}`);
+  await wait(reducedMotion ? 2500 : 3600);
+  if (t !== transition) return;
   el.interstitial.hidden = true;
   nextRound();
 }
 
 function finishGame() {
+  transition++;
   clearInterval(game.tick);
+  drawing.cancel();
   board.cancelAnimation();
   game.phase = "over";
   notice(null);
-  const { you, mira } = game.scores;
-  el.endTitle.textContent = you > mira ? "You win!" : you < mira ? "Mira wins this time" : "It's a tie";
-  el.endScores.innerHTML = "";
-  el.endScores.append(scoreBlock("You", you), scoreBlock("Mira", mira));
+  banner(null);
+  toast(null);
+  const verdict = winner(game);
+  const marks = highlights(game);
+  el.endEyebrow.textContent = game.mode === "team" ? "Team up · game over" : "Versus Mira · game over";
+  el.endTitle.textContent = { you: "You win!", mira: "Mira wins this time", tie: "It's a tie", "team-win": "You and Mira did it!", "team-miss": "So close, team!" }[verdict];
+  el.endScores.replaceChildren(...scoreBlocks());
+  el.highlights.replaceChildren(...marks.map((m) => Object.assign(document.createElement("li"), { textContent: m.text })));
   el.recap.replaceChildren(...game.rounds.map(recapItem));
+  el.switchMode.textContent = game.mode === "team" ? "Try Versus Mira" : "Try Team up";
   show(el.end);
-  el.again.focus();
+  el.endTitle.focus();
+  announce(`Game over. ${el.endTitle.textContent}`);
   if (session.live) {
-    session.send({ type: "response.create", response: { instructions: `The game is over. Final score: player ${you}, Mira ${mira}. Say a warm goodbye in two short sentences and say they can press Play again.` } });
-    // Free the seat once the goodbye has played; Play again reconnects.
+    const text = marks[0] ? ` You can mention this real moment: ${marks[0].text}.` : "";
+    session.send({ type: "response.create", response: { instructions: `The game is over. ${scoreLine()}${text} Say a warm goodbye in two short sentences and say they can press Play again.` } });
     clearTimeout(finishGame.t);
     finishGame.t = setTimeout(() => game.phase === "over" && hangUp("Mira has left to make room for the next player."), 25000);
     el.endNote.textContent = "Mira will leave the call in a moment to make room for other players.";
@@ -659,20 +772,29 @@ function finishGame() {
   }
 }
 
-function newGame() {
+function newGame(modeId = game.mode) {
   clearTimeout(finishGame.t);
+  transition++;
+  clearInterval(game.tick);
+  drawing.cancel();
+  game = createGame(modeId);
   game.phase = "warmup";
-  planGame();
+  planWords();
   show(el.game);
   board.clear();
   board.setEnabled(true);
+  attention.reset();
+  setHud(null);
+  renderScores();
   el.roundNum.textContent = "Warm-up";
-  el.roundRole.textContent = "Doodle anything while Mira joins";
+  el.roundRole.textContent = "Doodle anything while Mira joins · not scored";
   el.word.replaceChildren();
   setTimer(ROUND_SECONDS, ROUND_SECONDS);
   el.feed.replaceChildren();
+  setGuessing(false);
+  banner("Warm-up: doodle while Mira joins. This drawing isn't scored.", "info", 6000);
   if (session.live) {
-    session.append("thinking", "The player started a new game. Scores are back to zero.");
+    session.append("thinking", `The player started a new game. Scores are back to zero.`);
     onPersonaReady();
   } else {
     connect();
@@ -681,65 +803,19 @@ function newGame() {
 
 // ---------------------------------------------------------------- tools
 
+const tools = createTools({
+  board, attention, drawing, game: () => game, phase: () => game.phase,
+  liveRound: () => (live(game.round) ? game.round : null),
+  isCurrent: (r) => game.round === r && !r.final,
+  judge, solve, recordGuess, hint, hold, giveUp, pointAt,
+  noteInspected: () => { call.lookUntil = Date.now() + 1800; },
+  noteDrew: () => { if (game.round) game.round.lastDrawAt = Date.now(); },
+  playAgain: () => newGame(game.mode),
+});
+
 async function handleToolCall(toolCall, conversation) {
-  let output;
-  let options;
-  try {
-    ({ output, options } = await runTool(toolCall));
-  } catch (error) {
-    console.warn("tool failed", toolCall.name, error);
-    output = { error: { message: `${toolCall.name} failed in the app. Tell the player briefly and carry on.` } };
-  }
+  const { output, options } = await tools.run(toolCall);
   await conversation.sendToolResult(toolCall.callId, output, options).catch((e) => console.warn("sendToolResult failed", e));
-}
-
-async function runTool({ name, arguments: args }) {
-  const r = game.round;
-  const live = game.phase === "round" && r && !r.solved;
-  const secondsLeft = live ? Math.round((r.deadline - Date.now()) / 1000) : 0;
-
-  if (name === "look_at_canvas") {
-    if (r) r.lookPending = false;
-    if (!live) return { output: { round_running: false, message: game.phase === "over" ? "The game is over." : "No round is running right now, so there is nothing to look at." } };
-    if (r.who === "you") r.lookVersion = board.version;
-    const wrong = r.guesses.filter(Boolean);
-    const status = r.who === "you"
-      ? `Round ${game.index + 1} of 4. The player is drawing their secret word; ${secondsLeft} seconds left. ${board.isEmpty ? "The canvas is still empty." : `The canvas has ${board.strokeCount} strokes.`}${wrong.length ? ` Your wrong guesses so far: ${wrong.join(", ")}.` : ""}`
-      : `Round ${game.index + 1} of 4. This is your own drawing of your secret word; ${secondsLeft} seconds left.`;
-    if (board.isEmpty) return { output: status };
-    return { output: [{ type: "input_text", text: status }, { type: "input_image", image_url: board.snapshot(640, 0.7) }] };
-  }
-
-  if (name === "submit_guess") {
-    const guess = typeof args?.guess === "string" ? args.guess.trim().slice(0, 40) : "";
-    if (!guess) return { output: { error: { message: "submit_guess needs a guess: one word or a short phrase." } } };
-    if (!live || r.who !== "you") return { output: { verdict: "not_counted", message: live ? "It's your turn to draw, not to guess." : "No guessing round is running right now." } };
-    const verdict = judgeGuess(guess, r.word, r.aliases);
-    r.guesses.push(verdict === "correct" ? null : guess);
-    if (verdict === "correct") {
-      solveRound("mira", { deferred: { text: guess, via: "guess" } });
-      return { output: { verdict: "correct", message: "Correct! The app has ended the round and updated the score." } };
-    }
-    addFeed("mira", guess, verdict, "guess");
-    return { output: { verdict, message: verdict === "close" ? "Close, but not it. Try a related word." : "Wrong. Do not guess this word again." } };
-  }
-
-  if (name === "draw_next_part") {
-    if (!live || r.who !== "mira") return { output: { round_over: true, message: live ? "It's the player's turn to draw, not yours." : "The round is over. Stop drawing." } };
-    const result = await drawNextPart("persona");
-    if (result.round_over) return { output: { round_over: true, message: "The round is over. Stop drawing." } };
-    const left = result.parts_left;
-    return {
-      output: {
-                parts_left: left,
-        seconds_left: Math.round((r.deadline - Date.now()) / 1000),
-        message: left > 0 ? "Call draw_next_part again now." : "Your sketch is finished. Stop drawing and say one short playful line, like asking if they can see it yet. Do not describe or name the drawing.",
-      },
-      options: left > 0 ? { reply: false } : undefined,
-    };
-  }
-
-  return { output: { error: { message: `Unknown tool ${name}.` } } };
 }
 
 // ---------------------------------------------------------------- rendering
@@ -755,32 +831,33 @@ function setTimer(left, total) {
 function showSecretWord(word) {
   const wrap = document.createElement("div");
   wrap.className = "word-secret";
-  wrap.innerHTML = `<span class="word-label">Your secret word</span><strong></strong><span class="word-note">Only you can see this</span>`;
-  wrap.querySelector("strong").textContent = word;
+  const label = Object.assign(document.createElement("span"), { className: "word-label", textContent: "Your secret word" });
+  const strong = Object.assign(document.createElement("strong"), { textContent: word });
+  const note = Object.assign(document.createElement("span"), { className: "word-note", textContent: "Only you can see this" });
+  wrap.append(label, strong, note);
   el.word.replaceChildren(wrap);
 }
 
-function showBlanks(word, revealed) {
+function showBlanks(r) {
   const wrap = document.createElement("div");
   wrap.className = "word-blanks";
-  wrap.setAttribute("aria-label", `${word.replace(/ /g, "").length} letters`);
-  for (const [i, ch] of [...word].entries()) {
+  const letters = r.word.replace(/ /g, "").length;
+  wrap.setAttribute("role", "img");
+  wrap.setAttribute("aria-label", `${letters} letters${r.hints.length ? `, ${r.hints.length} revealed` : ""}`);
+  for (const [i, ch] of [...r.word].entries()) {
     const span = document.createElement("span");
     span.className = ch === " " ? "gap" : "blank";
-    span.textContent = ch === " " ? "" : revealed.includes(i) ? ch : "";
+    span.textContent = ch !== " " && r.hints.includes(i) ? ch : "";
     wrap.append(span);
   }
-  const count = document.createElement("span");
-  count.className = "word-count";
-  count.textContent = `${word.replace(/ /g, "").length} letters`;
+  const count = Object.assign(document.createElement("span"), { className: "word-count", textContent: `${letters} letters` });
   el.word.replaceChildren(wrap, count);
 }
 
 function showWord(word) {
   const wrap = document.createElement("div");
   wrap.className = "word-secret is-revealed";
-  wrap.innerHTML = `<span class="word-label">The word was</span><strong></strong>`;
-  wrap.querySelector("strong").textContent = word;
+  wrap.append(Object.assign(document.createElement("span"), { className: "word-label", textContent: "The word was" }), Object.assign(document.createElement("strong"), { textContent: word }));
   el.word.replaceChildren(wrap);
 }
 
@@ -790,119 +867,164 @@ function setGuessing(on) {
   el.guessInput.placeholder = on ? "Type a guess…" : "Guessing opens when Mira draws";
 }
 
+/** Which round actions make sense right now. */
+function setHud(r) {
+  const human = r?.role === "human", ai = r?.role === "ai";
+  el.askLook.hidden = !human;
+  el.hold.hidden = !human;
+  el.hint.hidden = !ai;
+  el.giveUp.hidden = !r;
+  el.hold.textContent = r?.holding ? "Let Mira guess again" : "Ask Mira to wait";
+  el.hold.setAttribute("aria-pressed", String(!!r?.holding));
+  el.hint.disabled = !!r && r.hintsUsed >= 2;
+  updateToolbar();
+}
+
+function updateToolbar() {
+  const r = game.round;
+  const drawingNow = game.phase === "warmup" || (game.phase === "round" && r?.role === "human");
+  el.toolbar.dataset.locked = String(!drawingNow);
+  for (const b of el.toolbar.querySelectorAll("button")) b.disabled = !drawingNow;
+  el.undo.disabled = !drawingNow || !board.hasPlayerInk;
+  el.redo.disabled = !drawingNow || !board.canRedo;
+  el.askLook.disabled = !drawingNow || board.isEmpty;
+}
+
 const VERDICT_TEXT = { correct: "Correct", close: "Close", wrong: "Not it" };
 function addFeed(who, text, verdict, via) {
   const li = document.createElement("li");
   li.className = `feed-item is-${who}`;
   li.dataset.verdict = verdict;
-  const name = document.createElement("span");
-  name.className = "feed-who";
-  name.textContent = who === "you" ? "You" : "Mira";
-  const said = document.createElement("span");
-  said.className = "feed-text";
-  said.textContent = text;
-  const chip = document.createElement("span");
-  chip.className = "verdict";
-  chip.textContent = VERDICT_TEXT[verdict];
-  const how = document.createElement("span");
-  how.className = "feed-via";
-  how.textContent = via === "typed" ? "typed" : via === "voice" ? "said" : via;
+  const name = Object.assign(document.createElement("span"), { className: "feed-who", textContent: who === "you" ? "You" : "Mira" });
+  const said = Object.assign(document.createElement("span"), { className: "feed-text", textContent: text });
+  const chip = Object.assign(document.createElement("span"), { className: "verdict", textContent: VERDICT_TEXT[verdict] });
+  const how = Object.assign(document.createElement("span"), { className: "feed-via", textContent: via === "typed" ? "typed" : via === "voice" ? "said" : via });
   li.append(name, said, chip, how);
   el.feed.prepend(li);
 }
 
-function renderScores() {
-  el.scoreYou.textContent = String(game.scores.you);
-  el.scoreMira.textContent = String(game.scores.mira);
-  el.scorecard.replaceChildren(
-    ...game.rounds.map((round, i) => {
-      const li = document.createElement("li");
-      li.className = "match-round";
-      li.dataset.who = round.who;
-      li.dataset.state = i === game.index && !round.result ? "now" : round.result ? (round.result.winner ? "won" : "missed") : "next";
-      const result = round.result
-        ? round.result.winner === "you" ? `You guessed it +${round.result.points}` : round.result.winner === "mira" ? `Mira guessed it +${round.result.points}` : "Not guessed"
-        : i === game.index ? "Now" : "";
-      li.innerHTML = `<span class="match-n">Round ${i + 1}</span><strong>${round.who === "you" ? "You draw" : "Mira draws"}</strong><span class="match-result"></span>`;
-      li.querySelector(".match-result").textContent = result;
-      return li;
-    }),
-  );
+function scoreBlocks() {
+  const block = (name, value, cls = "") => {
+    const div = Object.assign(document.createElement("div"), { className: `score ${cls}` });
+    div.append(Object.assign(document.createElement("span"), { className: "score-name", textContent: name }), Object.assign(document.createElement("span"), { className: "score-val", textContent: String(value) }));
+    return div;
+  };
+  if (game.mode === "team") {
+    return [block("Team score", game.team.score, "is-team"), block(`Solved (goal ${TEAM_GOAL})`, `${game.team.solved} of ${game.rounds.length}`, "is-team"), block("Streak", game.team.streak, "is-team")];
+  }
+  return [block("You", game.scores.you), block("Mira", game.scores.mira, "is-mira")];
 }
 
-function scoreBlock(name, value) {
-  const div = document.createElement("div");
-  div.className = "score";
-  div.innerHTML = `<span class="score-name"></span><span class="score-val"></span>`;
-  div.querySelector(".score-name").textContent = name;
-  div.querySelector(".score-val").textContent = String(value);
-  return div;
+function resultText(round) {
+  const r = round.result;
+  if (!r) return "";
+  if (r.kind === "solved") return game.mode === "team" ? `Solved +${r.points.team}` : r.solver === "human" ? `You +${r.points.you}` : `Mira +${r.points.mira}`;
+  return r.kind === "gave_up" ? "Skipped" : "Not solved";
+}
+
+function renderScores() {
+  el.scoreboard.replaceChildren(...scoreBlocks());
+  el.scoreboard.dataset.mode = game.mode;
+  el.scorecard.replaceChildren(...game.rounds.map((round, i) => {
+    const li = document.createElement("li");
+    li.className = "match-round";
+    li.dataset.who = round.role === "human" ? "you" : "mira";
+    li.dataset.state = round.result ? (round.result.kind === "solved" ? "won" : "missed") : i === game.index && game.phase !== "warmup" ? "now" : "next";
+    li.append(
+      Object.assign(document.createElement("span"), { className: "match-n", textContent: `Round ${i + 1}` }),
+      Object.assign(document.createElement("strong"), { textContent: round.role === "human" ? "You draw" : "Mira draws" }),
+      Object.assign(document.createElement("span"), { className: "match-result", textContent: resultText(round) || (li.dataset.state === "now" ? "Now" : "") }),
+    );
+    return li;
+  }));
 }
 
 function recapItem(round, i) {
   const li = document.createElement("li");
   li.className = "recap-item";
   const img = document.createElement("img");
-  img.alt = round.thumb ? `Round ${i + 1} drawing` : "";
-  if (round.thumb) img.src = round.thumb;
-  else img.className = "is-empty";
+  img.alt = round.thumb ? `Round ${i + 1} drawing of ${round.word}` : "";
+  if (round.thumb) img.src = round.thumb; else img.className = "is-empty";
   const meta = document.createElement("div");
   const r = round.result;
-  meta.innerHTML = `<span class="match-n">Round ${i + 1} · ${round.who === "you" ? "you drew" : "Mira drew"}</span><strong></strong><span class="muted"></span>`;
-  meta.querySelector("strong").textContent = round.result ? round.word : "Not played";
-  meta.querySelector(".muted").textContent = !r ? "" : r.winner === "you" ? `You guessed it in ${r.seconds}s (+${r.points})` : r.winner === "mira" ? (r.points ? `Mira guessed it in ${r.seconds}s (+${r.points})` : "Mira guessed it, no points") : "Nobody guessed it";
+  meta.append(
+    Object.assign(document.createElement("span"), { className: "match-n", textContent: `Round ${i + 1} · ${round.role === "human" ? "you drew" : "Mira drew"}` }),
+    Object.assign(document.createElement("strong"), { textContent: r ? round.word : "Not played" }),
+    Object.assign(document.createElement("span"), { className: "muted", textContent: !r ? "" : r.kind === "solved" ? `${r.solver === "human" ? "You" : "Mira"} guessed it in ${r.seconds}s` : r.kind === "gave_up" ? "Skipped" : "Nobody guessed it" }),
+  );
   li.append(img, meta);
   return li;
 }
 
-function interstitial(title, body, tone = "none") {
-  el.interstitial.dataset.tone = tone;
-  el.interstitial.innerHTML = `<div><strong></strong><p></p></div>`;
-  el.interstitial.querySelector("strong").textContent = title;
-  el.interstitial.querySelector("p").textContent = body;
-  el.interstitial.hidden = false;
+/** What Mira is doing, from real state only. */
+function updateActivity() {
+  const now = Date.now();
+  let text = "Waiting";
+  let tone = "idle";
+  if (!session.live) { text = session.active ? "Connecting" : "Not connected"; tone = "off"; }
+  else if (call.personaSpeaking) { text = "Speaking"; tone = "on"; }
+  else if (drawing.busy) { text = "Drawing"; tone = "on"; }
+  else if (now < call.pointUntil) { text = "Pointing"; tone = "on"; }
+  else if (now < call.lookUntil) { text = "Looking at the canvas"; tone = "on"; }
+  else if (call.userSpeaking && !call.micMuted) { text = "Listening"; tone = "on"; }
+  else if (game.round?.holding) { text = "Waiting for your go-ahead"; }
+  el.activityText.textContent = text;
+  el.activity.dataset.tone = tone;
 }
+setInterval(updateActivity, 400);
 
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// ---------------------------------------------------------------- toolbar
+// ---------------------------------------------------------------- toolbar and actions
 
 for (const b of el.toolbar.querySelectorAll(".swatch")) {
   b.addEventListener("click", () => {
     board.setColor(b.dataset.color);
-    for (const o of el.toolbar.querySelectorAll(".swatch")) {
-      o.classList.toggle("is-on", o === b);
-      o.setAttribute("aria-checked", String(o === b));
-    }
+    for (const o of el.toolbar.querySelectorAll(".swatch")) { o.classList.toggle("is-on", o === b); o.setAttribute("aria-checked", String(o === b)); }
+    setTool("pen");
   });
 }
 for (const b of el.toolbar.querySelectorAll(".size")) {
   b.addEventListener("click", () => {
     board.setSize(Number(b.dataset.size));
-    for (const o of el.toolbar.querySelectorAll(".size")) {
-      o.classList.toggle("is-on", o === b);
-      o.setAttribute("aria-checked", String(o === b));
-    }
+    for (const o of el.toolbar.querySelectorAll(".size")) { o.classList.toggle("is-on", o === b); o.setAttribute("aria-checked", String(o === b)); }
   });
 }
+function setTool(tool) {
+  board.setTool(tool);
+  for (const o of el.toolbar.querySelectorAll(".tool")) { o.classList.toggle("is-on", o.dataset.tool === tool); o.setAttribute("aria-checked", String(o.dataset.tool === tool)); }
+}
+for (const b of el.toolbar.querySelectorAll(".tool")) b.addEventListener("click", () => setTool(b.dataset.tool));
 el.undo.addEventListener("click", () => board.undo());
-el.clear.addEventListener("click", () => {
-  if (game.phase === "round" && game.round?.who === "mira") return;
-  board.clear();
-});
+el.redo.addEventListener("click", () => board.redo());
+el.clear.addEventListener("click", () => board.clear({ notify: true }));
 document.addEventListener("keydown", (event) => {
-  if ((event.metaKey || event.ctrlKey) && event.key === "z" && document.activeElement !== el.guessInput) {
-    event.preventDefault();
-    board.undo();
-  }
+  if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z" || document.activeElement === el.guessInput) return;
+  event.preventDefault();
+  event.shiftKey ? board.redo() : board.undo();
 });
+
+el.askLook.addEventListener("click", () => {
+  const r = game.round;
+  if (!live(r) || r.role !== "human") return;
+  if (board.isEmpty) return banner("Draw something first, then ask Mira to look.", "info", 3000);
+  if (r.holding) hold(r, false);
+  attention.request();
+  banner("Mira is looking…", "info", 2000);
+});
+el.hold.addEventListener("click", () => { const r = game.round; if (live(r) && r.role === "human") hold(r, !r.holding); });
+el.hint.addEventListener("click", () => {
+  const r = game.round;
+  if (!live(r)) return;
+  const res = hint(r);
+  setHud(r);
+  if (res.granted) session.append("thinking", "The player used a hint: a letter of your word is now shown on their screen. Do not say anything that gives more away.");
+  else banner(res.message, "info", 3000);
+});
+el.giveUp.addEventListener("click", () => { const r = game.round; if (live(r)) giveUp(r); });
 
 // ---------------------------------------------------------------- settings
 
 el.restart.addEventListener("click", () => {
-  if (game.phase === "round" || game.phase === "between") {
-    if (!confirm("Start over? Your score goes back to zero.")) return;
-  }
+  if ((game.phase === "round" || game.phase === "between") && !confirm("Start over? Your score goes back to zero.")) return;
   el.interstitial.hidden = true;
   newGame();
 });
@@ -912,19 +1034,25 @@ el.hangup.addEventListener("click", async () => {
   banner(null);
   notice({ title: "Call ended", body: "Your score is kept. Reconnect to replay this round, or see your results." }, [["Reconnect", connect, true], ["See results", finishGame]]);
 });
-el.again.addEventListener("click", () => newGame());
+el.again.addEventListener("click", () => newGame(game.mode));
+el.switchMode.addEventListener("click", () => {
+  const next = game.mode === "team" ? "versus" : "team";
+  prefs.mode = next;
+  prefs.save();
+  syncModeRadios();
+  newGame(next);
+});
 el.leave.addEventListener("click", async () => {
   await hangUp("Thanks for playing.");
   el.endNote.textContent = "Thanks for playing! You can close this tab, or press Play again any time.";
 });
 
-// ---------------------------------------------------------------- one tab at a time
+// ---------------------------------------------------------------- one tab at a time, idle hang-up
 
 const tabId = crypto.randomUUID();
 const channel = "BroadcastChannel" in window ? new BroadcastChannel("draw-me-something") : null;
 channel?.addEventListener("message", async ({ data }) => {
-  if (data?.type !== "claim" || data.tab === tabId) return;
-  if (game.phase === "intro") return;
+  if (data?.type !== "claim" || data.tab === tabId || game.phase === "lobby") return;
   pauseRound();
   await hangUp("The game moved to another tab.");
   el.takeover.hidden = false;
@@ -934,11 +1062,10 @@ el.takeHere.addEventListener("click", () => {
   el.takeover.hidden = true;
   channel?.postMessage({ type: "claim", tab: tabId });
   notice(null);
-  if (game.phase === "over") return;
-  connect();
+  if (game.phase !== "over") connect();
 });
 
-// Hang up if the tab sits hidden for a long time, so a forgotten tab doesn't hold a seat.
+const visibility = {};
 document.addEventListener("visibilitychange", () => {
   clearTimeout(visibility.t);
   if (document.hidden && session.active) {
@@ -949,32 +1076,34 @@ document.addEventListener("visibilitychange", () => {
     }, 3 * 60_000);
   }
 });
-const visibility = {};
+window.addEventListener("pagehide", () => { if (session.active) session.stop(); });
 
-window.addEventListener("pagehide", () => {
-  if (session.active) session.stop();
-});
+// ---------------------------------------------------------------- lobby
 
-// ---------------------------------------------------------------- intro
+function syncModeRadios() {
+  for (const input of document.querySelectorAll('input[name="mode"]')) input.checked = input.value === prefs.mode;
+}
+for (const input of document.querySelectorAll('input[name="mode"]')) {
+  input.addEventListener("change", () => { if (input.checked) { prefs.mode = input.value; prefs.save(); } });
+}
 
 el.start.addEventListener("click", async () => {
+  if (el.start.disabled) return; // double click guard
   el.start.disabled = true;
+  el.start.textContent = "Starting…";
   stopDemo();
   channel?.postMessage({ type: "claim", tab: tabId });
   show(el.game);
   board.resize();
-  hostOverlay("Waiting for your microphone…");
+  hostOverlay("Waiting for your microphone…", { cancel: true });
   await preflightMic();
-  newGame();
-  el.start.disabled = false;
+  if (game.phase === "lobby") newGame(prefs.mode);
+  else el.start.disabled = false;
 });
 
 let demoRunning = true;
-function stopDemo() {
-  demoRunning = false;
-  demoBoard.cancelAnimation();
-}
 const demoBoard = createCanvas({ canvas: $("demo-canvas"), pen: $("demo-pen") });
+function stopDemo() { demoRunning = false; demoBoard.cancelAnimation(); }
 async function runDemo() {
   const words = ["bicycle", "rocket", "umbrella", "snowman"];
   for (let i = 0; demoRunning; i++) {
@@ -985,7 +1114,7 @@ async function runDemo() {
     $("demo-caption").textContent = "Mira is drawing. Can you guess it?";
     for (const part of sketch.parts) {
       if (!demoRunning) return;
-      await demoBoard.drawPart(part, { speed: reducedMotion ? 50 : 0.45 });
+      await demoBoard.drawPart(part, { speed: reducedMotion ? 50 : 0.3 });
     }
     if (!demoRunning) return;
     $("demo-word").textContent = word;
@@ -994,9 +1123,12 @@ async function runDemo() {
     await wait(2600);
   }
 }
-requestAnimationFrame(() => {
-  demoBoard.resize();
-  runDemo();
-});
 
-export { PERSONA_COLOR };
+applyVolume();
+syncToggles();
+syncModeRadios();
+updateToolbar();
+requestAnimationFrame(() => { demoBoard.resize(); runDemo(); });
+
+// Test hook (dev server only): lets browser tests read the round and drive the referee.
+if (import.meta.env?.DEV) window.__dms = { get game() { return game; }, get call() { return call; }, board };

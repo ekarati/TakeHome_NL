@@ -5,10 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Draw Me Something: a drawing game with an AI host</title>
     <meta name="description" content="Take turns drawing and guessing with Mira, an AI host you talk to face to face." />
+    <meta name="theme-color" content="#eceff4" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✏️</text></svg>" />
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
+    <a class="skip" href="#canvas">Skip to the canvas</a>
+    <div class="sr-only" id="sr-status" role="status" aria-live="polite"></div>
     <!-- Intro: what this is, how to play, the microphone, then Start. -->
     <main id="intro" class="screen intro" aria-labelledby="intro-title">
       <section class="intro-copy">
@@ -21,7 +24,19 @@
           <li class="match-round" data-who="you"><span class="match-n">Round 3</span><strong>You draw</strong><span>Mira guesses</span></li>
           <li class="match-round" data-who="mira"><span class="match-n">Round 4</span><strong>Mira draws</strong><span>you guess</span></li>
         </ol>
-        <p class="rules">Each round lasts a minute. When you draw, only you see the secret word. When Mira draws, say your guesses out loud or type them. Faster guesses score more, and the game, not Mira, decides whether a guess is right.</p>
+        <p class="rules">Each round lasts under a minute. When you draw, only you see the secret word. When Mira draws, say your guesses out loud or type them. Faster guesses score more, and the game, not Mira, decides whether a guess is right.</p>
+
+        <fieldset class="modes" id="modes">
+          <legend>How do you want to play?</legend>
+          <label class="mode">
+            <input type="radio" name="mode" value="versus" checked />
+            <span class="mode-card"><strong>Versus Mira</strong><span>Challenge Mira in a drawing-and-guessing showdown. Highest score wins.</span></span>
+          </label>
+          <label class="mode">
+            <input type="radio" name="mode" value="team" />
+            <span class="mode-card"><strong>Team up</strong><span>You and Mira against the clock. Solve 3 of 4 words and build a streak.</span></span>
+          </label>
+        </fieldset>
 
         <div class="intro-actions">
           <button id="start" class="btn btn-primary btn-big" type="button">Start the game</button>
@@ -48,9 +63,10 @@
           <div class="host-overlay" id="host-overlay">
             <div class="spinner" aria-hidden="true"></div>
             <p id="host-overlay-text">Mira is getting ready…</p>
+            <button id="host-cancel" class="btn btn-ghost" type="button" hidden>Cancel</button>
           </div>
           <span class="ai-badge">AI</span>
-          <span class="speaking" id="speaking" hidden>speaking</span>
+          <p class="caption" id="caption" aria-hidden="true" hidden></p>
         </div>
         <div class="host-meta">
           <div>
@@ -58,8 +74,11 @@
           </div>
           <span class="pill" id="call-status" data-tone="wait">Connecting</span>
         </div>
+        <p class="activity" id="activity"><span class="dot" aria-hidden="true"></span><span id="activity-text">Connecting</span></p>
         <div class="controls" role="group" aria-label="Call settings">
           <button id="mic-toggle" class="btn btn-ghost" type="button" aria-pressed="false">Mute mic</button>
+          <button id="captions-toggle" class="btn btn-ghost" type="button" aria-pressed="true">Captions on</button>
+          <button id="sfx-toggle" class="btn btn-ghost" type="button" aria-pressed="true">Sound on</button>
           <label class="volume">
             <span>Mira's volume</span>
             <input id="volume" type="range" min="0" max="1" step="0.05" value="0.9" />
@@ -77,20 +96,26 @@
             <span class="round-role" id="round-role">Doodle anything while Mira gets ready</span>
           </div>
           <div class="word" id="word" aria-live="polite"></div>
-          <div class="timer" id="timer" aria-label="Time left">
+          <div class="timer" id="timer" data-low="false" role="timer" aria-label="Time left">
             <svg viewBox="0 0 36 36" aria-hidden="true"><circle class="timer-track" cx="18" cy="18" r="15.5"/><circle class="timer-fill" id="timer-fill" cx="18" cy="18" r="15.5"/></svg>
-            <span id="timer-text">–</span>
+            <span id="timer-text" aria-hidden="true">–</span>
           </div>
         </header>
-        <div class="canvas-wrap">
-          <canvas id="canvas" aria-label="Drawing canvas"></canvas>
+        <div class="canvas-wrap" id="canvas-wrap">
+          <canvas id="canvas" tabindex="-1" aria-label="Drawing canvas"></canvas>
           <div class="pen" id="pen" hidden aria-hidden="true">
             <svg viewBox="0 0 24 24" width="34" height="34"><path d="M3 21l3.5-1 11-11-2.5-2.5-11 11L3 21z" fill="#2b50d8"/><path d="M15 6.5l2.5 2.5 2-2a1.8 1.8 0 000-2.5 1.8 1.8 0 00-2.5 0l-2 2z" fill="#1d1d1f"/></svg>
           </div>
+          <div class="point-ring" id="point-ring" hidden aria-hidden="true"><span id="point-note"></span></div>
           <div class="canvas-banner" id="canvas-banner" hidden></div>
+          <div class="toast" id="toast" hidden role="status"><span id="toast-text"></span><button id="toast-action" class="btn btn-ghost" type="button">Undo</button></div>
           <div class="interstitial" id="interstitial" hidden></div>
         </div>
         <div class="toolbar" id="toolbar" role="toolbar" aria-label="Drawing tools">
+          <div class="tools" role="radiogroup" aria-label="Tool">
+            <button class="tool is-on" data-tool="pen" role="radio" aria-checked="true" type="button">Pen</button>
+            <button class="tool" data-tool="eraser" role="radio" aria-checked="false" type="button">Eraser</button>
+          </div>
           <div class="swatches" role="radiogroup" aria-label="Colour">
             <button class="swatch is-on" data-color="#1d1d1f" style="--c:#1d1d1f" aria-label="Black" role="radio" aria-checked="true"></button>
             <button class="swatch" data-color="#e0442f" style="--c:#e0442f" aria-label="Red" role="radio" aria-checked="false"></button>
@@ -103,16 +128,19 @@
             <button class="size" data-size="0.02" aria-label="Thick pen" role="radio" aria-checked="false"><i style="--s:14px"></i></button>
           </div>
           <button id="undo" class="btn btn-ghost" type="button">Undo</button>
+          <button id="redo" class="btn btn-ghost" type="button">Redo</button>
           <button id="clear" class="btn btn-ghost" type="button">Clear</button>
-          <button id="done-drawing" class="btn btn-ghost" type="button" hidden>Ask Mira to look</button>
+        </div>
+        <div class="actions" id="actions" role="group" aria-label="Round actions">
+          <button id="ask-look" class="btn btn-accent" type="button" hidden>Ask Mira to look</button>
+          <button id="hold" class="btn btn-ghost" type="button" hidden aria-pressed="false">Ask Mira to wait</button>
+          <button id="hint" class="btn btn-ghost" type="button" hidden>Hint (fewer points)</button>
+          <button id="give-up" class="btn btn-ghost" type="button" hidden>Give up this round</button>
         </div>
       </section>
 
       <aside class="side" aria-label="Score and guesses">
-        <div class="scores">
-          <div class="score"><span class="score-name">You</span><span class="score-val" id="score-you">0</span></div>
-          <div class="score"><span class="score-name">Mira</span><span class="score-val" id="score-mira">0</span></div>
-        </div>
+        <div class="scoreboard" id="scoreboard"></div>
         <ol class="match match-live" id="scorecard" aria-label="Rounds"></ol>
         <h2 class="side-title">Guesses this round</h2>
         <ol class="feed" id="feed" aria-live="polite"></ol>
@@ -135,12 +163,14 @@
     <!-- End of game -->
     <main id="end" class="screen end" hidden aria-labelledby="end-title">
       <div class="end-card">
-        <p class="eyebrow">Game over</p>
-        <h1 id="end-title">–</h1>
+        <p class="eyebrow" id="end-eyebrow">Game over</p>
+        <h1 id="end-title" tabindex="-1">–</h1>
         <div class="end-scores" id="end-scores"></div>
+        <ul class="highlights" id="highlights"></ul>
         <ol class="recap" id="recap"></ol>
         <div class="end-actions">
           <button id="again" class="btn btn-primary btn-big" type="button">Play again</button>
+          <button id="switch-mode" class="btn btn-ghost" type="button">Try the other mode</button>
           <button id="leave" class="btn btn-ghost" type="button">I'm done</button>
         </div>
         <p class="muted" id="end-note"></p>

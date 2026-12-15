@@ -32,6 +32,11 @@ Rules:
 Example for the word "kite":
 {"parts":[{"label":"frame","strokes":[[[50,12],[72,38],[50,70],[28,38],[50,12]]]},{"label":"cross sticks","strokes":[[[50,12],[50,70]],[[28,38],[72,38]]]},{"label":"tail","strokes":[[[50,70],[46,76],[52,81],[47,86],[53,90]]]},{"label":"bows","strokes":[[[44,77],[50,75],[44,79]],[[45,86],[52,85],[46,88]]]}]}`;
 
+export const ADAPT_SYSTEM = `You are the drawing hand in a party drawing-and-guessing game. You are partway through a quick, wobbly marker doodle of a secret word, and the guesser is struggling. Add ONE new part with 1 to 3 strokes that makes the secret word easier to recognise: emphasise its most telling feature, using any clarification the guesser asked for and avoiding what their wrong guesses suggest.
+
+Output JSON only, exactly this shape: {"parts":[{"label":"...","strokes":[[[x,y],[x,y],...],...]}]} with exactly one part.
+Rules: canvas is 0..100 on both axes, x right, y DOWN, integers. 1 to 3 strokes, each 2 to 30 points, close together. Do not redraw lines that already exist. Hand-drawn and a little wonky, never geometric. No letters, numbers or text. The label is a short generic part name and never contains the secret word.`;
+
 export async function handleSketch(request, env = process.env) {
   if (request.method !== "POST") return json(405, { code: "method_not_allowed" });
   if (!sameOrigin(request)) return json(403, { code: "forbidden_origin" });
@@ -39,12 +44,20 @@ export async function handleSketch(request, env = process.env) {
   if (!apiKey) return json(503, { code: "sketch_unavailable" });
 
   let word = "";
+  let body = {};
   try {
-    word = String((await request.json())?.word ?? "").toLowerCase().trim();
+    body = (await request.json()) ?? {};
+    word = String(body.word ?? "").toLowerCase().trim();
   } catch {
     /* validated below */
   }
   if (!WORD.test(word)) return json(400, { code: "bad_word" });
+  const adapt = body.mode === "adapt";
+  const guesses = Array.isArray(body.guesses) ? body.guesses.slice(0, 6).map((g) => String(g).replace(/[^\w '-]/g, "").slice(0, 30)) : [];
+  const adjust = typeof body.adjust === "string" ? body.adjust.replace(/[^\w ,'.-]/g, "").slice(0, 80) : "";
+  const drawn = Array.isArray(body.drawn)
+    ? body.drawn.slice(0, 40).map((st) => (Array.isArray(st) ? st.slice(0, 40).map((p) => [Math.round(+p?.[0] || 0), Math.round(+p?.[1] || 0)]) : []))
+    : [];
   if (rateLimited(`sketch:${clientIp(request)}`, 30, 10 * 60_000)) return json(429, { code: "too_many_sketches" });
 
   const started = Date.now();
@@ -55,15 +68,20 @@ export async function handleSketch(request, env = process.env) {
       body: JSON.stringify({
         model: env.OPENROUTER_MODEL || DEFAULT_MODEL,
         messages: [
-          { role: "system", content: SKETCH_SYSTEM },
-          { role: "user", content: `Secret word: "${word}". Draw it ${STYLES[Math.floor(Math.random() * STYLES.length)]}.` },
+          { role: "system", content: adapt ? ADAPT_SYSTEM : SKETCH_SYSTEM },
+          {
+            role: "user",
+            content: adapt
+              ? `Secret word: "${word}".\nStrokes drawn so far (JSON): ${JSON.stringify(drawn)}\nWrong guesses so far: ${guesses.join(", ") || "none"}.\nGuesser asked for: ${adjust || "nothing specific"}.\nAdd the next part.`
+              : `Secret word: "${word}". Draw it ${STYLES[Math.floor(Math.random() * STYLES.length)]}.`,
+          },
         ],
         temperature: 1,
-        max_tokens: 1500,
+        max_tokens: adapt ? 700 : 1500,
         reasoning: { enabled: false },
         response_format: { type: "json_object" },
       }),
-      signal: AbortSignal.timeout(9_000),
+      signal: AbortSignal.timeout(adapt ? 6_000 : 9_000),
     });
     if (!response.ok) {
       console.error(`sketch: OpenRouter ${response.status}`);
@@ -71,8 +89,12 @@ export async function handleSketch(request, env = process.env) {
     }
     const data = await response.json();
     const content = data?.choices?.[0]?.message?.content ?? "";
-    const sketch = normalizeSketch(JSON.parse(content.replace(/^```(?:json)?|```$/g, "").trim()), word);
-    if (!sketch) return json(502, { code: "sketch_invalid" });
+    const sketch = normalizeSketch(JSON.parse(content.replace(/^```(?:json)?|```$/g, "").trim()), word, { minStrokes: adapt ? 1 : 3 });
+    if (sketch && adapt) sketch.parts = sketch.parts.slice(0, 1);
+    if (!sketch) {
+      console.warn(`sketch: invalid model output for "${word}" (${adapt ? "adapt" : "plan"})`);
+      return json(502, { code: "sketch_invalid" });
+    }
     return json(200, { sketch, ms: Date.now() - started });
   } catch (error) {
     console.error("sketch: failed", error?.name ?? error);

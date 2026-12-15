@@ -5,7 +5,7 @@
 const ASPECT = 4 / 3;
 export const PERSONA_COLOR = "#2b50d8";
 
-export function createCanvas({ canvas, pen, onStroke }) {
+export function createCanvas({ canvas, pen, onChange }) {
   const ctx = canvas.getContext("2d");
   /** @type {{color: string, size: number, points: number[][], by: string}[]} */
   let strokes = [];
@@ -14,6 +14,9 @@ export function createCanvas({ canvas, pen, onStroke }) {
   let color = "#1d1d1f";
   let size = 0.008;
   let animating = null; // { cancel: () => void }
+  let tool = "pen";
+  let redoStack = [];
+  let erasing = false;
   let version = 0;
 
   function resize() {
@@ -72,23 +75,53 @@ export function createCanvas({ canvas, pen, onStroke }) {
   canvas.addEventListener("pointerdown", (event) => {
     if (!enabled || event.button > 0) return;
     canvas.setPointerCapture(event.pointerId);
+    if (tool === "eraser") {
+      erasing = true;
+      eraseAt(toPoint(event));
+      return;
+    }
     current = { color, size, points: [toPoint(event)], by: "player" };
     render();
   });
   canvas.addEventListener("pointermove", (event) => {
+    if (erasing) return eraseAt(toPoint(event));
     if (current?.by !== "player") return; // hovering must never touch the persona's stroke
     const events = event.getCoalescedEvents?.() ?? [event];
     for (const e of events) current.points.push(toPoint(e));
     render();
   });
   const finish = () => {
+    if (erasing) {
+      erasing = false;
+      return;
+    }
     if (current?.by !== "player") return;
     strokes.push(current);
     current = null;
+    redoStack = [];
     version++;
     render();
-    onStroke?.();
+    onChange?.("stroke");
   };
+
+  /** Stroke-level eraser: removes the player's strokes under the pointer, never the persona's. */
+  function eraseAt([x, y]) {
+    const radius = 0.025;
+    const r2 = radius * radius;
+    const hit = strokes.findIndex((st) => st.by === "player" && st.points.some((p, i) => {
+      const q = st.points[i + 1] ?? p;
+      const dx = q[0] - p[0], dy = q[1] - p[1];
+      const len = dx * dx + dy * dy;
+      const t = len ? Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / len)) : 0;
+      const cx = p[0] + t * dx - x, cy = p[1] + t * dy - y;
+      return cx * cx + cy * cy < r2;
+    }));
+    if (hit < 0) return;
+    strokes.splice(hit, 1);
+    version++;
+    render();
+    onChange?.("erase");
+  }
   canvas.addEventListener("pointerup", finish);
   canvas.addEventListener("pointercancel", finish);
   canvas.addEventListener("lostpointercapture", finish);
@@ -219,26 +252,41 @@ export function createCanvas({ canvas, pen, onStroke }) {
     undo() {
       for (let i = strokes.length - 1; i >= 0; i--) {
         if (strokes[i].by === "player") {
-          strokes.splice(i, 1);
+          redoStack.push(strokes.splice(i, 1)[0]);
           version++;
           render();
-          onStroke?.();
+          onChange?.("undo");
           return;
         }
       }
     },
-    clear() {
+    redo() {
+      const st = redoStack.pop();
+      if (!st) return;
+      strokes.push(st);
+      version++;
+      render();
+      onChange?.("redo");
+    },
+    setTool(value) { tool = value; erasing = false; canvas.style.cursor = value === "eraser" ? "cell" : ""; },
+    get canRedo() { return redoStack.length > 0; },
+    get hasPlayerInk() { return strokes.some((st) => st.by === "player"); },
+    /** Clears everything. `notify` tells listeners (the player pressed Clear), not a round reset. */
+    clear({ notify = false } = {}) {
+      redoStack = [];
       hand = null;
       cancelAnimation();
       strokes = [];
       current = null;
       version++;
       render();
+      if (notify) onChange?.("clear");
     },
     drawPart,
     cancelAnimation,
     get version() { return version; },
     get isEmpty() { return strokes.length === 0; },
+    get playerStrokeCount() { return strokes.filter((st) => st.by === "player").length; },
     get strokeCount() { return strokes.length; },
     /** A small JPEG of the canvas on white, for the persona's eyes and the recap. */
     snapshot(width = 640, quality = 0.72) {

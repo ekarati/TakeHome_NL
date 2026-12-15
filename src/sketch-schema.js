@@ -5,7 +5,7 @@
 const clamp = (n) => Math.max(0, Math.min(100, Math.round(n)));
 
 /** @returns {{parts: {label: string, strokes: number[][][]}[]} | null} */
-export function normalizeSketch(raw, word = "") {
+export function normalizeSketch(raw, word = "", { minStrokes = 3 } = {}) {
   const parts = Array.isArray(raw?.parts) ? raw.parts.slice(0, 8) : null;
   if (!parts) return null;
   const banned = word.toLowerCase();
@@ -29,6 +29,6 @@ export function normalizeSketch(raw, word = "") {
     if (!label || (banned && label.toLowerCase().includes(banned))) label = `part ${i + 1}`;
     out.push({ label, strokes });
   }
-  if (out.length === 0 || strokeCount < 3) return null;
+  if (out.length === 0 || strokeCount < minStrokes) return null;
   return { parts: out };
 }

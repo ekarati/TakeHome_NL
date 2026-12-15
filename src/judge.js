@@ -37,6 +37,22 @@ export function editDistance(a, b) {
 
 const key = (text) => normalize(text).split(" ").filter((w) => w && !FILLER.has(w)).map(singular).join(" ");
 
+const NEGATION = /\b(?:it'?s |it is |that'?s |that is |this is )?(?:not|isn'?t|aren'?t|wasn'?t|never|no)\s+(?:a |an |the )?[a-z]+/g;
+const SWITCH = /\b(?:now|actually|wait|rather|no wait|instead)\b/;
+
+/** Splits speech into the guesses it really contains: drops negated words, keeps the final correction, splits "X or Y". */
+export function guessCandidates(text) {
+  let t = ` ${String(text ?? "").toLowerCase().replace(/[.!?,;]/g, " ")} `;
+  const parts = t.split(SWITCH);
+  if (parts.length > 1 && parts[parts.length - 1].trim()) t = parts[parts.length - 1];
+  t = t.replace(NEGATION, " ");
+  return t.split(/\bor\b/).map((x) => x.trim()).filter((x) => key(x));
+}
+
+export function isGuess(text) {
+  return guessCandidates(text).length > 0;
+}
+
 /**
  * Judges one guess against the secret word and its accepted aliases.
  * "correct": exact after normalising (articles, plurals, punctuation), or one
@@ -45,6 +61,18 @@ const key = (text) => normalize(text).split(" ").filter((w) => w && !FILLER.has(
  * @returns {"correct" | "close" | "wrong"}
  */
 export function judgeGuess(guess, word, aliases = []) {
+  const candidates = guessCandidates(guess);
+  if (candidates.length === 0) return "wrong";
+  const rank = { wrong: 0, close: 1, correct: 2 };
+  let best = "wrong";
+  for (const c of candidates) {
+    const v = judgeOne(c, word, aliases);
+    if (rank[v] > rank[best]) best = v;
+  }
+  return best;
+}
+
+function judgeOne(guess, word, aliases) {
   const g = key(guess);
   if (!g) return "wrong";
   const answers = [word, ...aliases].map(key).filter(Boolean);
