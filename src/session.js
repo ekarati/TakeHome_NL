@@ -89,10 +89,10 @@ export function explain(error) {
 }
 
 export function micProblem(reason) {
-  if (reason === "permission-denied") return { title: "Your microphone is blocked", body: "Mira can't hear you, but you can still play by typing your guesses. To talk, allow the microphone from the icon in your browser's address bar, then press Try mic.", retry: "mic" };
-  if (reason === "device-not-found") return { title: "No microphone found", body: "Plug in or turn on a microphone and press Try mic, or keep playing by typing.", retry: "mic" };
-  if (reason === "device-in-use") return { title: "Your microphone is busy", body: "Another app is using it. Close that app and press Try mic, or keep playing by typing.", retry: "mic" };
-  return { title: "The microphone didn't start", body: "Press Try mic, or keep playing by typing your guesses.", retry: "mic" };
+  if (reason === "permission-denied") return { title: "Your microphone is blocked", body: "Mira can only join a call when this browser can use your microphone. Allow the microphone from the icon in your browser's address bar, then press Try mic again.", retry: "mic" };
+  if (reason === "device-not-found") return { title: "No microphone found", body: "Plug in or turn on a microphone and press Try mic again.", retry: "mic" };
+  if (reason === "device-in-use") return { title: "Your microphone is busy", body: "Another app is using it. Close that app and press Try mic again.", retry: "mic" };
+  return { title: "The microphone didn't start", body: "Press Try mic again.", retry: "mic" };
 }
 
 /** Plain words for how a call ended. */

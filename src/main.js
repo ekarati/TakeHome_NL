@@ -172,7 +172,7 @@ function handleCallEvent(event) {
       break;
     case "media-failed":
       call.micAllowed = false;
-      notice(micProblem(event.error?.reason), [["Try mic", retryMic, true], ["Keep typing", () => notice(null)]]);
+      notice(micProblem(event.error?.reason), [["Try mic", retryMic, true], ["Dismiss", () => notice(null)]]);
       syncMicUi();
       break;
     case "network-changed":
@@ -232,7 +232,7 @@ async function connect() {
     if (problem.retry === "mic") {
       call.micAllowed = false;
       syncMicUi();
-      notice(problem, [["Try mic again", retryMic, true], ["Play by typing", connectWithoutMic]]);
+      notice(problem, [["Try mic again", retryMic, true], ["Just doodle", connectWithoutMic]]);
       return;
     }
     if (problem.retry === "auto" && call.startAttempts < 3) {
@@ -249,7 +249,7 @@ async function connect() {
 
 /** The SDK failed on the microphone itself: keep the game playable by typing, and say so honestly. */
 function connectWithoutMic() {
-  notice({ title: "Playing without a microphone", body: "Mira can't hear you in this browser right now, so type your guesses in the box. She can still see your drawing and talk to you." }, [["OK", () => notice(null), true]]);
+  notice({ title: "Mira isn't on the call", body: "She needs a working microphone in this browser to join. You can doodle on the canvas meanwhile, or fix the microphone and press Try mic again." }, [["OK", () => notice(null), true]]);
   hostOverlay("Mira can only join with a working microphone in this browser. You can still practise on the canvas, or fix the microphone and press Try mic.");
   setStatus("Not connected", "bad");
   syncMicUi();
@@ -337,7 +337,7 @@ async function preflightMic() {
   } catch (error) {
     call.micAllowed = false;
     const reason = error?.name === "NotAllowedError" ? "permission-denied" : error?.name === "NotFoundError" ? "device-not-found" : error?.name === "NotReadableError" ? "device-in-use" : "unknown";
-    notice(micProblem(reason), [["Try mic", retryMic, true], ["Keep typing", () => notice(null)]]);
+    notice(micProblem(reason), [["Try mic", retryMic, true], ["Dismiss", () => notice(null)]]);
   }
   syncMicUi();
 }
