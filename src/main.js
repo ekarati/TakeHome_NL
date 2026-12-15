@@ -172,7 +172,7 @@ function handleCallEvent(event) {
       break;
     case "media-failed":
       call.micAllowed = false;
-      notice(micProblem(event.error?.reason), [["Try mic", retryMic, true], ["Dismiss", () => notice(null)]]);
+      notice(micProblem(event.error?.reason), [["Try mic again", retryMic, true], ["Dismiss", () => notice(null)]]);
       syncMicUi();
       break;
     case "network-changed":
@@ -337,7 +337,7 @@ async function preflightMic() {
   } catch (error) {
     call.micAllowed = false;
     const reason = error?.name === "NotAllowedError" ? "permission-denied" : error?.name === "NotFoundError" ? "device-not-found" : error?.name === "NotReadableError" ? "device-in-use" : "unknown";
-    notice(micProblem(reason), [["Try mic", retryMic, true], ["Dismiss", () => notice(null)]]);
+    notice(micProblem(reason), [["Try mic again", retryMic, true], ["Dismiss", () => notice(null)]]);
   }
   syncMicUi();
 }
