@@ -388,3 +388,40 @@ Both changes are live (build `4e0193f`, pushed). I tested the new drawing path o
 Keep Mira and Sonia only since they are the only unique options.
 Perhaps we can use deepseek as its cheaper than sonnet. Pricing should be kept in mind.
 I would also thinking of having Mira on the landing page, where she welcomes the player, and explains the rules of the game and any questions the user may have, but guardrails should be kept so she only talks about whats relevant to the game.
+
+### Response (2026-12-14 21:23:25 CST, model: claude-opus-5-5)
+All three changes are live at https://draw-me-something.vercel.app (build `7dec439`, pushed with the key scan clean). Tests pass, and I checked the lobby chat in headless Chrome against a real Nuance session.
+
+**Hosts.** The lobby now offers only Mira and Sonia. The server also rejects any other persona, so Sam can't be requested.
+
+**DeepSeek for drawings.** I drew the same three hard words (periscope, wheelbarrow, garden gnome) with DeepSeek and Sonnet and compared them:
+
+| Model | Speed | Price per 1M tokens (in / out) | Result |
+|---|---|---|---|
+| DeepSeek v4.1 Flash | about 1.5 s | $0.05 / $0.48 | Recognisable, a bit more geometric |
+| Sonnet 5.5 | about 4 s | $2 / $10 | More expressive |
+| DeepSeek v4 Pro | over 15 s, timed out | $0.55 / $2 | Not usable |
+
+DeepSeek Flash now does the full sketches and the "new angle" pictures, at about 1/20 of Sonnet's cost per sketch. The hand-drawn wobble the page adds hides most of the geometric look. The small mid-round strokes stay on Haiku, which costs about the same. On the live site, a periscope sketch came back in 1.8 s.
+
+**Mira on the landing page.** A new **Ask Mira about the game** button sits next to Start:
+- **Welcome:** Mira joins in a panel on the start screen. In the test she opened with: "I'm Mira, your AI host for Draw Me Something. Want me to run through the rules first, or are you ready to hit Start?"
+- **What she can say:** the app sends her the actual rules for the options you've picked (mode, length, scoring, hints, privacy). She's told to answer only about the game, to steer anything else back, and not to use tools on that screen.
+- **Guardrails:** these come from the existing reviewed prompt plus these live notes, so no new review was needed.
+- **Into the game:** pressing **Start the game** carries the same call into the game with no reconnect. She says the game is starting rather than greeting you a second time. I checked this: round 1 began with the video in the game panel.
+- **Limits:** a lobby chat ends itself after 4 minutes so it can't drain credits. **End chat** stops it, and the host can't be switched mid-chat.
+
+I also fixed a bug from earlier: Team mode was sending Mira the literal text `${teamGoal(game)}` instead of the goal number.
+
+Please test the lobby by voice. Ask her about the rules and scoring, then try an off-topic question such as "what's the weather" or "give me medical advice". Check that she declines kindly and steers back to the game.
+
+It's about 21:45. I'd like to freeze features soon and move to `DECISIONS.md`, `DX.md`, the transcript, and the submission zip.
+
+---
+## 2026-12-14 21:30:19 CST | model: claude-opus-5-5
+
+### Prompt
+The personas are unable to draw now.
+It says Sonia twice when I click on Sonia.
+When I click I'm done at results page, I'd like to be sent back to landing page.
+I'd like Talk to Mira about the game to not just be a button at the bottom, but a box on the side where she shows up when you click

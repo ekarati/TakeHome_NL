@@ -8,7 +8,7 @@
 import { createCanvas } from "./canvas.js";
 import { createSession, explain, explainEnd, micProblem } from "./session.js";
 import { judgeGuess, mentionsWord, isGuess } from "./judge.js";
-import { hostId } from "./host.js";
+import { hostId, hostName } from "./host.js";
 import { PLAYER_WORDS, FALLBACK_WORDS, LIVE_WORDS, pick, aliasesFor } from "./words.js";
 import { normalizeSketch } from "./sketch-schema.js";
 import { createGame, roundId, finalizeRound, winner, highlights, MODES, ROUND_SECONDS, teamGoal, FULL_ROUNDS, QUICK_ROUNDS } from "./game/rules.js";
@@ -1080,8 +1080,18 @@ el.switchMode.addEventListener("click", () => {
   newGame(next);
 });
 el.leave.addEventListener("click", async () => {
+  clearTimeout(finishGame.t);
+  transition++;
+  clearInterval(game.tick);
+  drawing.cancel();
   await hangUp("Thanks for playing.");
-  el.endNote.textContent = "Thanks for playing! You can close this tab, or press Play again any time.";
+  game = createGame(prefs.mode, undefined, prefs.rounds);
+  notice(null);
+  show(el.intro);
+  el.start.disabled = false;
+  el.start.textContent = "Start the game";
+  setLobbyChat(false);
+  announce("Thanks for playing. Back at the start screen.");
 });
 
 // ---------------------------------------------------------------- one tab at a time, idle hang-up
@@ -1151,6 +1161,7 @@ for (const input of document.querySelectorAll('input[name="mode"]')) {
 // she may state are sent here, live. The same call carries on into the game.
 
 const LOBBY_MINUTES = 4; // credit guard: a lobby chat that never starts a game ends itself
+$("lobby-host").querySelector(".lobby-avatar").textContent = hostName[0];
 const videoHome = { parent: el.avatarVideo.parentElement, next: el.avatarVideo.nextSibling };
 
 function placeVideo(inLobby) {
@@ -1184,11 +1195,13 @@ function lobbyWelcome() {
 }
 
 function setLobbyChat(on) {
-  $("lobby-host").hidden = !on;
+  $("lobby-host").dataset.state = on ? "live" : "idle";
+  $("lobby-idle").hidden = on;
+  $("lobby-live").hidden = !on;
   $("intro-demo").hidden = on;
-  $("meet").hidden = on;
   for (const input of document.querySelectorAll('input[name="host"]')) input.disabled = on; // switching host reloads the page
   placeVideo(on);
+  if (!on && !demoRunning) { demoRunning = true; runDemo(); }
 }
 
 async function endLobbyChat(message) {
@@ -1218,7 +1231,7 @@ el.start.addEventListener("click", async () => {
   el.start.textContent = "Starting…";
   stopDemo();
   clearTimeout(lobbyWelcome.t);
-  if (!$("lobby-host").hidden) setLobbyChat(false);
+  if ($("lobby-host").dataset.state === "live") setLobbyChat(false);
   channel?.postMessage({ type: "claim", tab: tabId });
   show(el.game);
   board.resize();

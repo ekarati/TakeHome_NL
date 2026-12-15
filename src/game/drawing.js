@@ -70,9 +70,6 @@ export function createDrawing({ board, isLive, speed = 0.24 }) {
         if (ctx !== c || !isLive(c.roundId)) return { status: "cancelled", adapted: false, partsLeft: 0, finished: true };
         c.busy = true;
         try {
-          const newWrong = wrongGuesses.length > c.seenWrong;
-          const plannedLeftNow = c.sketch.parts.length - c.planned;
-          const mayAdapt = !pivoted && c.adapted < MAX_ADAPT && (adjust || newWrong || plannedLeftNow === 0 && c.planned > 0);
           let part = null;
           let adapted = false;
           let pivoted = false;
@@ -87,6 +84,8 @@ export function createDrawing({ board, isLive, speed = 0.24 }) {
               c.pivotAt = wrongGuesses.length; // do not hammer a failing endpoint
             }
           }
+          const newWrong = wrongGuesses.length > c.seenWrong;
+          const mayAdapt = !pivoted && c.adapted < MAX_ADAPT;
           if (mayAdapt && (adjust || newWrong)) {
             c.seenWrong = wrongGuesses.length;
             part = await fetchAdapt(c, { adjust, guesses: wrongGuesses.slice(-5) });

@@ -25,7 +25,6 @@ export const LIVE_WORDS = {
   "birthday cake": [], vampire: ["dracula"], robot: [], snail: [], "space shuttle": [], "wizard hat": ["witch hat"],
   "pogo stick": [], "sandcastle": ["sand castle"], "ferris wheel": [], "toilet paper": ["toilet roll"],
   "cuckoo clock": [], "mouse trap": ["mousetrap"], "fire hydrant": ["hydrant"], periscope: [], "rubber duck": ["duck"],
-  ...FALLBACK_WORDS,
 };
 
 export function pick(list, exclude = new Set()) {
@@ -34,5 +33,5 @@ export function pick(list, exclude = new Set()) {
 }
 
 export function aliasesFor(word) {
-  return PLAYER_WORDS[word] ?? LIVE_WORDS[word] ?? [];
+  return PLAYER_WORDS[word] ?? LIVE_WORDS[word] ?? FALLBACK_WORDS[word] ?? [];
 }
