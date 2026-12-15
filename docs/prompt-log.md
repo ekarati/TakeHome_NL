@@ -1082,3 +1082,23 @@ The documentation changes are done and the zip is rebuilt; upload it before 1:48
 
 ### Prompt
 Can you still fix the bug without impacting code? It is within the timeframe as I believe uploads till 1:48:06 AM count. Go ahead, i'm calling it. We already have one safe upload in case something breaks
+
+### Response (2026-12-15 01:24:46 CST, model: claude-opus-5-5)
+The fix is in and the new zip is ready to upload: **/Users/ekarati/Developer/submission.zip** (10 MB, at commit `37b6396`). Upload it before **01:48:06**.
+
+- **Bug fixed:** switching between Mira and Sonia, as teammate or as rival, no longer reloads the page. The names, the rules text and the "Talk to" buttons update in place, and the choice is still remembered. In a headless browser I switched both ways with no reload, and a live chat after switching to Sonia greeted me as Sonia. If a game or call is already running, the switch is refused instead of reloading.
+- **Checks:** all 35 tests pass and the build is clean. The live site now shows `37b6396` in its footer, and the commit is pushed to GitHub.
+- **DECISIONS.md:**
+  - The reload bug is no longer listed as a known issue or in the one-more-week list. It's now described as a play-tester bug that was fixed.
+  - The "Time spent" section now honestly says that after the window I spent about 20 minutes on docs and this one fix, in four named files.
+  - It also says the 01:09 upload is the version without the fix.
+- **Zip contents:** it has DECISIONS.md, DX.md, TRANSCRIPT.md, README.md, demo.mp4, both prompt logs and `.git`. It doesn't have `.env`, `.env.local`, `.vercel`, `node_modules` or `demo_vid.mp4`. Neither key appears in any file or anywhere in the git history.
+
+If the upload fails close to the deadline, the 01:09 upload still counts as your safe submission. It just doesn't include this fix or the doc changes.
+
+---
+## 2026-12-15 01:28:27 CST | model: claude-opus-5-5
+
+### Prompt
+<ide_opened_file>The user opened the file /Users/ekarati/Developer/TakeHome_NL/DX.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
+Can you update the notes where relvant that I might have wanted to spend more time on writing the submission documentation etc next time, and recording the video
