@@ -250,6 +250,20 @@
         <p class="eyebrow" id="end-eyebrow">Game over</p>
         <h1 id="end-title" tabindex="-1">–</h1>
         <div class="end-scores" id="end-scores"></div>
+        <section class="achievements" id="achievements-box" hidden aria-labelledby="achievements-title">
+          <h2 id="achievements-title">Achievements unlocked</h2>
+          <ul id="achievements"></ul>
+        </section>
+        <section class="end-chat" id="end-chat" hidden aria-labelledby="end-chat-title">
+          <h2 id="end-chat-title">Talk it over</h2>
+          <div class="end-cams">
+            <figure class="end-cam" id="end-host-slot"><figcaption>Mira</figcaption></figure>
+            <figure class="end-cam" id="end-rival-slot" data-keep-name hidden><figcaption id="end-rival-name"></figcaption></figure>
+          </div>
+          <p class="caption end-caption" id="end-caption" aria-live="polite" hidden></p>
+          <p class="muted end-prompts">Try: “Which of my drawings was hardest to guess?” · “What could I have drawn differently?” · “Did we do better than last time?” · “Give our team a name!”</p>
+          <button id="end-chat-stop" class="btn" type="button">End conversation</button>
+        </section>
         <ul class="highlights" id="highlights"></ul>
         <ol class="recap" id="recap"></ol>
         <div class="end-actions">

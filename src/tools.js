@@ -51,11 +51,19 @@ export function createTools(ctx) {
 
     switch (name) {
       case "inspect_canvas": {
+        if (!r && ctx.phase() === "over" && ctx.recap) {
+          // After the game: the finished drawings, one image per round (the API allows up to 4).
+          const shots = ctx.recap().slice(0, 4);
+          if (!shots.length) return idle("The game is over and there are no drawings to look at.");
+          return { output: [{ type: "input_text", text: `The game is over. These are the finished drawings, in order: ${shots.map((x) => x.label).join("; ")}.` }, ...shots.map((x) => ({ type: "input_image", image_url: x.image }))] };
+        }
         if (!r) return idle(ctx.phase() === "over" ? "The game is over." : "No round is running right now, so there is nothing to look at.");
         const { changed } = ctx.attention.markInspected();
         ctx.noteInspected();
         const strokes = ctx.board.strokeCount;
-        const who = r.role === "instruct"
+        const who = r.role === "rival"
+          ? `The rival is drawing a secret word that neither you nor the player knows; you two are a team guessing it.${r.wrong.length ? ` Your team's wrong guesses so far: ${r.wrong.join(", ")}.` : ""}`
+          : r.role === "instruct"
           ? `The player is describing their secret word to you step by step and you draw what they say.${r.wrong.length ? ` Your wrong guesses so far: ${r.wrong.join(", ")}.` : ""}`
           : r.role === "human"
           ? `The player is drawing their secret word.${r.wrong.length ? ` Your wrong guesses so far: ${r.wrong.join(", ")}.` : ""}`
@@ -70,7 +78,7 @@ export function createTools(ctx) {
       }
 
       case "submit_guess": {
-        if (!r || (r.role !== "human" && r.role !== "instruct")) return { output: { verdict: "not_counted", message: r ? "It's your turn to draw, not to guess." : "No guessing round is running right now." } };
+        if (!r || (r.role !== "human" && r.role !== "instruct" && r.role !== "rival")) return { output: { verdict: "not_counted", message: r ? "It's your turn to draw, not to guess." : "No guessing round is running right now." } };
         if (r.holding) return { output: { verdict: "held", message: "The player asked you to wait. Do not guess until they say you can.", ...meta(r) } };
         const verdict = ctx.judge(args.guess, r);
         if (verdict !== "correct" && r.wrong.some((w) => w.toLowerCase() === args.guess.toLowerCase())) {
@@ -86,6 +94,7 @@ export function createTools(ctx) {
 
       case "draw_next_part": {
         if (r?.role === "together") return { output: { done: false, message: "In a shared drawing the app adds your strokes for you when it is your turn. Just cheer the player on." } };
+        if (r?.role === "rival") return { output: { done: false, message: "The rival is drawing this round. You and the player are guessing together: look, share ideas, and guess with submit_guess." } };
         if (r?.role === "instruct") {
           const instruction = String(args.adjust ?? "").trim();
           if (!instruction) return { output: { done: false, message: "Put the player's latest drawing instruction in adjust, in their words." } };
@@ -126,11 +135,12 @@ export function createTools(ctx) {
           you_are: {
             human: "guessing the player's drawing", ai: "drawing your own secret word",
             instruct: "drawing what the player describes, then guessing",
+            rival: "guessing the rival's drawing together with the player",
             describe: "describing your secret word for the player to draw",
             together: "drawing together, " + (r.turn === "you" ? "player's turn" : "your turn"),
           }[r.role],
           ...meta(r),
-          your_wrong_guesses: r.role === "human" ? r.wrong : undefined,
+          your_wrong_guesses: r.role === "human" || r.role === "rival" ? r.wrong : undefined,
           player_wrong_guesses: r.role === "ai" ? r.wrong : undefined,
           guessing_on_hold: r.role === "human" ? r.holding : undefined,
         };

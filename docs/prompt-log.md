@@ -594,3 +594,71 @@ I've made all four changes, and they're live at https://draw-me-something.vercel
 It's 22:36 and the deadline is 01:18. I'd like to freeze features now and spend the rest on the delivery files (README, DECISIONS, DX, TRANSCRIPT), then the zip and its checks.
 
 Shall I freeze features and start on the delivery files?
+
+---
+## 2026-12-14 23:17:22 CST | model: claude-opus-5-5
+
+### Prompt
+Implement or improve the following features while preserving existing functionality and reusing the current architecture.
+
+## 1. Team Up mode improvements
+
+Update Team Up mode to alternate roles between rounds instead of having the human and AI teammate draw every round.
+
+- **Odd rounds:** The human and AI teammate collaboratively draw on the same canvas while the AI rival guesses.
+- **Even rounds:** The AI rival draws while the human and AI teammate collaboratively guess the secret word, exchange observations, and discuss possibilities naturally.
+
+Ensure both teammates actively contribute. Coordinate conversational turn-taking to avoid overlapping speech. Update round instructions, role-specific tools, secret-word visibility, scoring, and UI indicators accordingly.
+
+Ensure seamless role transitions across both quick and full games.
+
+## 2. Post-game conversation
+
+Keep the AI session active after the game ends so the player can discuss their performance, drawings, funny misunderstandings, and strategies.
+
+Provide the persona with a structured game summary containing scores, guesses, timings, relevant drawings, achievements, and previous game performance where available.
+
+Players should be able to ask questions like:
+- Which of my drawings was hardest to guess?
+- Why did you mistake my bicycle for glasses?
+- What could I have drawn differently?
+- Did we do better than last time?
+- Can you give our team a name?
+
+If the game involved an AI rival, both personas should be present and able to converse with each other and the player. Coordinate turn-taking so they never speak simultaneously.
+
+Make the final screen an interactive, personalized experience rather than a static scoreboard. Provide a clear option to end the conversation.
+
+## 3. Personalized achievements
+
+Award fun, session-specific achievements based on actual gameplay:
+
+- **⚡ Mind Reader:** Guessed before the AI finished drawing.
+- **🌀 Master of Abstraction:** The AI needed at least five guesses to identify your drawing.
+- **🧠 AI Whisperer:** The AI guessed your drawing within three strokes.
+- **🤝 Telepathic Duo:** Completed a perfect cooperative game.
+- **✏️ Minimalist:** Successfully communicated a word using five strokes or fewer.
+- **🎭 Plot Twist:** The AI made three distinct incorrect guesses in a round.
+- **💡 No Clues Needed:** Completed every round without hints.
+- **⏰ Clutch Artist:** Solved a word within the final three seconds.
+
+Compute achievements deterministically from existing game statistics without additional LLM calls. Present earned achievements on the results screen in a visually engaging way consistent with the game's design. Ensure achievements are awarded to the correct player or team based on the game mode.
+
+## 4. Near-miss reactions (cross-check existing implementation only)
+
+Verify that the persona provides contextual, playful reactions rather than generic responses to every incorrect guess.
+
+Examples:
+- Giraffe → Horse: "Right animal kingdom!"
+- Helicopter → Airplane: "You're definitely in the right airspace."
+- Croissant → Bread: "You're in the right bakery!"
+- Octopus → Squid: "Ooh, very close."
+- Moon → Cheese: "I'm choosing to take that as a compliment."
+
+Keep reactions natural, context-aware, and varied. Ensure feedback remains separate from deterministic guess validation and does not reveal distinguishing information unless hints are permitted.
+
+## General requirements
+
+Review existing functionality before making changes. Avoid redundant implementations, unnecessary architectural rewrites, and regressions. Ensure all features work appropriately across supported game modes. UI changes have also been made outside of this session.
+
+Pay particular attention to multi-persona conversational coordination, role transitions, secret-word isolation, state synchronization, session cleanup, and UI consistency. Test the complete gameplay flow through the post-game experience.
