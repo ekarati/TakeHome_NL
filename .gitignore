@@ -92,3 +92,4 @@ desktop.ini
 
 # Assessment brief PDF contains the live API key — never commit
 reference/*.pdf
+.vercel
