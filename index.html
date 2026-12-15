@@ -260,6 +260,11 @@
             <figure class="end-cam" id="end-host-slot"><figcaption>Mira</figcaption></figure>
             <figure class="end-cam" id="end-rival-slot" data-keep-name hidden><figcaption id="end-rival-name"></figcaption></figure>
           </div>
+          <fieldset class="talk-to" id="talk-to" data-keep-name hidden>
+            <legend>Talk to</legend>
+            <label><input type="radio" name="talk-to" value="host" checked /> <span id="talk-host"></span></label>
+            <label><input type="radio" name="talk-to" value="rival" /> <span id="talk-rival"></span></label>
+          </fieldset>
           <p class="caption end-caption" id="end-caption" aria-live="polite" hidden></p>
           <p class="muted end-prompts">Try: “Which of my drawings was hardest to guess?” · “What could I have drawn differently?” · “Did we do better than last time?” · “Give our team a name!”</p>
           <button id="end-chat-stop" class="btn" type="button">End conversation</button>

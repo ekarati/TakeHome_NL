@@ -594,4 +594,10 @@ dialog::backdrop, .takeover { background: #1e21318c; backdrop-filter: blur(4px);
 .end-cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .end-cam figcaption { position: absolute; left: 8px; bottom: 8px; z-index: 1; padding: 2px 10px; border-radius: 999px; background: #fff; color: var(--ink); font-weight: 700; font-size: 13px; }
 .end-caption { position: static; max-width: 560px; }
+.talk-to { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; border: 0; margin: 0; padding: 0; }
+.talk-to legend { width: 100%; margin-bottom: 6px; font-weight: 700; }
+.talk-to label { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; cursor: pointer; font-weight: 650; }
+.talk-to label:has(input:checked) { background: var(--ink); color: #fff; }
+.talk-to label:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
+.end-cam[data-listening="false"] { opacity: .55; }
 .end-prompts { max-width: 560px; font-size: 14px; }

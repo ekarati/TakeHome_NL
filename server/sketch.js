@@ -44,6 +44,12 @@ export const FOLLOW_SYSTEM = `You are the drawing hand in a party game. A player
 
 Return ONLY JSON: {"parts":[{"label":"...","strokes":[[[x,y],...],...]}]} with one part of 1 to 5 strokes, or {"parts":[]} for no drawing. Canvas is 0..100 on both axes, x right, y DOWN, integers; "the middle" is around 50,50, "big" spans about 40 units. Each stroke 2 to 40 points close together; closed shapes repeat their first point. Clean, confident lines; the app adds the hand-drawn feel. No letters, numbers or text. The label is a short generic shape name.`;
 
+export const TURN_SYSTEM = `You are the second player in a party game where two partners take turns adding to ONE shared marker drawing of a secret word, so that a guesser recognises it. Your partner drew most of what is there. Continue THEIR drawing: add ONE missing part (1 to 4 strokes) that attaches to their lines, in their position and scale, and makes the word clearer. For a rocket that could be fins at the base, a round window inside the body or flames under it; for a face, eyes inside the head. Look at what is already there and add what is missing.
+
+Never draw the object again, never trace or redraw their outline, and never start a separate drawing elsewhere on the canvas. Put the new part inside or right next to the existing drawing's bounding box.
+
+Return ONLY JSON: {"parts":[{"label":"...","strokes":[[[x,y],...],...]}]} with exactly one part. Canvas is 0..100 on both axes, x right, y DOWN, integers. Each stroke 2 to 30 points close together; closed shapes repeat their first point. Clean, confident lines; the app adds the hand-drawn feel. No letters, numbers or text. The label is a short generic part name and never contains the secret word.`;
+
 export const PIVOT_SYSTEM = `You are the drawing hand in a skribbl-style party game. The guesser could not recognise your first doodle of the secret word, so start over with a DIFFERENT idea that gets the word across another way, like a clever player would:
 - a rebus: split the word into its sounds or syllables and draw one easy-to-recognise thing for each, side by side (for "periscope": a platypus for "peri", next to a spyglass tube for "scope");
 - or the thing in use, or the scene around it, or something strongly associated with it.
@@ -51,6 +57,20 @@ Pick the single funniest idea that still lets a person work it out. Avoid whatev
 
 Output JSON only, exactly this shape: {"parts":[{"label":"...","strokes":[[[x,y],[x,y],...],...]}]}
 Rules: canvas is 0..100 on both axes, x right, y DOWN, integers. 3 to 6 parts (one per object or detail), 8 to 24 strokes in total, each stroke 2 to 40 points close together, closed shapes repeat their first point. Arrange separate objects so they do not overlap: left and right halves, or top and bottom. Clean, confident lines with correct proportions; the app adds the hand-drawn feel. No letters, numbers, text or symbols. Each label is a short generic part name and never contains the secret word or a synonym.`;
+
+/** The JSON object in a model reply, even when the model wrote a sentence or a code fence around it. */
+function jsonPart(text) {
+  const start = text.indexOf("{"), end = text.lastIndexOf("}");
+  return start >= 0 && end > start ? text.slice(start, end + 1) : text;
+}
+
+/** Bounding box of the strokes so far, so a turn stays on the partner's drawing. */
+function box(strokes) {
+  const pts = strokes.flat();
+  if (!pts.length) return "nothing yet (the canvas is empty)";
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  return `x ${Math.min(...xs)} to ${Math.max(...xs)} and y ${Math.min(...ys)} to ${Math.max(...ys)}`;
+}
 
 export async function handleSketch(request, env = process.env) {
   if (request.method !== "POST") return json(405, { code: "method_not_allowed" });
@@ -69,7 +89,8 @@ export async function handleSketch(request, env = process.env) {
   const follow = body.mode === "follow"; // draws the player's instruction; the persona does not know the word
   if (follow) word = "";
   else if (!WORD.test(word)) return json(400, { code: "bad_word" });
-  const adapt = body.mode === "adapt" || follow;
+  const turn = body.mode === "turn"; // continue the partner's drawing in a shared team round
+  const adapt = body.mode === "adapt" || follow || turn;
   const pivot = body.mode === "pivot";
   const guesses = Array.isArray(body.guesses) ? body.guesses.slice(0, 6).map((g) => String(g).replace(/[^\w '-]/g, "").slice(0, 30)) : [];
   const adjust = typeof body.adjust === "string" ? body.adjust.replace(/[^\w ,'.-]/g, "").slice(0, follow ? 200 : 80) : "";
@@ -88,11 +109,13 @@ export async function handleSketch(request, env = process.env) {
       body: JSON.stringify({
         model,
         messages: [
-          { role: "system", content: follow ? FOLLOW_SYSTEM : pivot ? PIVOT_SYSTEM : adapt ? ADAPT_SYSTEM : SKETCH_SYSTEM },
+          { role: "system", content: turn ? TURN_SYSTEM : follow ? FOLLOW_SYSTEM : pivot ? PIVOT_SYSTEM : adapt ? ADAPT_SYSTEM : SKETCH_SYSTEM },
           {
             role: "user",
             content: pivot
               ? `Secret word: "${word}".\nWrong guesses so far: ${guesses.join(", ") || "none"}.\nDraw a different kind of picture.`
+              : turn
+              ? `Secret word: "${word}".\nThe existing drawing spans ${box(drawn)}.\nStrokes drawn so far (JSON): ${JSON.stringify(drawn)}\nWrong guesses so far: ${guesses.join(", ") || "none"}.\nAdd one missing part that continues this drawing.`
               : follow
               ? `Strokes drawn so far (JSON): ${JSON.stringify(drawn)}\nThe player's instruction: "${adjust}".\nDraw this step.`
               : adapt
@@ -105,7 +128,7 @@ export async function handleSketch(request, env = process.env) {
         reasoning: /haiku|flash|mini/.test(model) ? { enabled: false } : { effort: "low" },
         response_format: { type: "json_object" },
       }),
-      signal: AbortSignal.timeout(adapt ? 6_000 : 15_000),
+      signal: AbortSignal.timeout(turn ? 9_000 : adapt ? 6_000 : 15_000),
     });
     if (!response.ok) {
       console.error(`sketch: OpenRouter ${response.status}`);
@@ -113,7 +136,8 @@ export async function handleSketch(request, env = process.env) {
     }
     const data = await response.json();
     const content = data?.choices?.[0]?.message?.content ?? "";
-    const sketch = normalizeSketch(JSON.parse(content.replace(/^```(?:json)?|```$/g, "").trim()), word, { minStrokes: adapt ? 1 : pivot ? 4 : 3 });
+    if (env.SKETCH_DEBUG) console.log("sketch raw:", content.slice(0, 600));
+    const sketch = normalizeSketch(JSON.parse(jsonPart(content)), word, { minStrokes: adapt ? 1 : pivot ? 4 : 3 });
     if (sketch && adapt) sketch.parts = sketch.parts.slice(0, 1);
     if (!sketch) {
       console.warn(`sketch: invalid model output for "${word}" (${adapt ? "adapt" : "plan"})`);

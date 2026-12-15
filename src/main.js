@@ -188,7 +188,6 @@ function handleCallEvent(event) {
         else call.captionTimer = setTimeout(() => (el.caption.hidden = true), 2500);
       } else {
         call.userSpeaking = event.isSpeaking;
-        if (event.isSpeaking) postGame.cross = 0;
       }
       updateActivity();
       break;
@@ -441,6 +440,7 @@ async function retryMic() {
 }
 
 async function setMuted(muted) {
+  if (postGame.on && !muted) { call.micMuted = false; return routeMic(); } // only the picked AI player hears the mic
   await Promise.all([session, rival].filter(s => s.live).map(async s => {
     const user = s.conversation.user;
     if (muted) await user.muteAudio();
@@ -620,7 +620,7 @@ async function startRound(index, { restart = false } = {}) {
     r.lastHostNudge = 0;
     banner(`${RIVAL} is drawing. Guess it together with Mira: talk it through, then say or type your guess.`, "info", 7000);
     session.append("instructions", `Round ${index + 1} of ${game.rounds.length}: ${RIVAL_PLAIN}, the rival, is drawing a secret word that neither you nor the player knows. You and the player are a team guessing it together. When the app asks you to look, inspect the canvas, share what you notice with the player in a few words, bounce ideas off theirs, and send your best guess with submit_guess. Leave room for the player to guess too, and keep every turn short. Say one short sentence now that it's time to crack ${RIVAL_PLAIN}'s drawing together.`);
-    whenHostQuiet(1200).then(() => game.round === r && rival.live && rival.send({ type: "response.create", response: { instructions: "It is your turn to draw: the app is drawing your picture on the canvas for you. Say one short, cheeky line that they will never get it. Never say, hint at or describe what it is." } }));
+    whenHostQuiet(1200).then(() => game.round === r && rival.live && rival.send({ type: "response.create", response: { instructions: "It is your turn to draw: the app is drawing your picture on the canvas for you. Say one short, cheeky line that they will never get it. This round you do not look at the canvas, guess or describe the picture at all; just tease them now and then in a few words." } }));
   } else if (role === "instruct") {
     showSecretWord(r.word);
     setGuessing(false);
@@ -752,6 +752,8 @@ async function teammateTurn(r) {
   if (res.status === "completed") {
     r.lastDrawAt = Date.now();
     session.append("instructions", "You just added a part to the shared drawing. Tell the player it's their turn in a few playful words, without naming or describing anything.");
+  } else if (res.status === "skipped") {
+    banner("Mira passed this turn. Your turn: add a few strokes, then pause.", "info");
   }
 }
 
@@ -1045,7 +1047,28 @@ function finishGame() {
 // rival only when addressed, and each is told what the other said, so they never talk at once.
 
 const POST_GAME_MINUTES = 5; // credit guard: the chat ends by itself
-const postGame = { on: false, cross: 0 };
+const postGame = { on: false, target: "host", withRival: false };
+
+/** In the post-game chat with two AI players, only the one the player picked hears the microphone. */
+async function routeMic() {
+  const hears = (s) => !call.micMuted && (!postGame.on || !postGame.withRival || (postGame.target === "rival") === (s === rival));
+  await Promise.all([session, rival].filter((s) => s.live).map((s) => (hears(s) ? s.conversation.user.unmuteAudio() : s.conversation.user.muteAudio()).catch(() => {})));
+  $("end-host-slot").dataset.listening = String(hears(session));
+  $("end-rival-slot").dataset.listening = String(hears(rival));
+}
+
+for (const input of document.querySelectorAll('input[name="talk-to"]')) {
+  input.addEventListener("change", () => {
+    if (!input.checked || !postGame.on) return;
+    postGame.target = input.value;
+    routeMic();
+    const [to, other, toName] = postGame.target === "rival" ? [rival, session, RIVAL_PLAIN] : [session, rival, hostName];
+    other.append("thinking", `The player is now talking to ${toName} and you cannot hear them. Stay quiet unless the app asks you to speak.`);
+    to.append("thinking", "The player switched to talk to you and you can hear them now.");
+    if (to === rival) to.send({ type: "session.floor.release" });
+    to.send({ type: "response.create", response: { instructions: "The player has just turned to talk to you. Greet them in a few words and invite a question about the game." } });
+  });
+}
 
 function loadHistory() {
   try { const list = JSON.parse(localStorage.getItem("dms-history") ?? "[]"); return Array.isArray(list) ? list.slice(-5) : []; } catch { return []; }
@@ -1120,16 +1143,22 @@ function startPostGame() {
   el.leave.hidden = true;
   if (!session.live) { $("end-chat").hidden = true; el.endNote.textContent = "Call ended."; return; }
   postGame.on = true;
-  postGame.cross = 0;
   const withRival = rival.live;
+  postGame.withRival = withRival;
+  postGame.target = "host";
+  document.querySelector('input[name="talk-to"][value="host"]').checked = true;
+  $("talk-host").textContent = `${hostName} · your teammate`;
+  $("talk-rival").textContent = `${RIVAL_PLAIN} · your rival`;
+  $("talk-to").hidden = !withRival;
   placeEndVideos(true);
+  routeMic();
   $("end-chat").hidden = false;
   const summary = gameSummary(earned, previous);
   const scope = "Talk only about this game: how it went, the drawings, funny misunderstandings, what could have been drawn or guessed differently, how it compares with the previous game, or a fun team name. Use only the facts above and never invent moves; if you do not know, say so. To see the finished drawings, call inspect_canvas. Answer in one to three short sentences.";
-  session.append("thinking", `${summary} The game is over and the player is still here to chat. ${scope}${withRival ? ` ${RIVAL_PLAIN}, the rival, is on the call too; the app tells you what she says. You answer the player by default, but if the player speaks to ${RIVAL_PLAIN} by name, stay quiet and let her answer.` : ""}`);
+  session.append("thinking", `${summary} The game is over and the player is still here to chat. ${scope}${withRival ? ` ${RIVAL_PLAIN}, the rival, is on the call too; the app tells you what she says. The player picks who they talk to on screen and starts with you; the app tells you when that changes, and only the one they picked can hear them.` : ""}`);
   session.send({ type: "response.create", response: { instructions: `The game is over. ${scoreLine()} React to the result in one or two short sentences, mention one real moment from the summary, and invite the player to ask you anything about the game.` } });
   if (withRival) {
-    rival.append("thinking", `${summary} The game is over and you, ${RIVAL_PLAIN} the rival, are still on the call. ${scope} ${hostName} answers the player by default and the app tells you what she says. Only speak when the player speaks to you by name or the app asks you to; otherwise stay quiet.`);
+    rival.append("thinking", `${summary} The game is over and you, ${RIVAL_PLAIN} the rival, are still on the call. ${scope} The player picks who they talk to on screen and starts with ${hostName}; you cannot hear them until they switch to you, and the app tells you when they do and what ${hostName} says. Until then, stay quiet unless the app asks you to speak.`);
     whenHostQuiet(1500).then(() => postGame.on && rival.live && rival.send({ type: "response.create", response: { instructions: "Add one short, good-natured line about the result and one real moment from the summary. Do not repeat what was just said." } }));
   }
   clearTimeout(finishGame.t);
@@ -1137,27 +1166,18 @@ function startPostGame() {
   el.endNote.textContent = `Ask anything about the game. The chat ends by itself after ${POST_GAME_MINUTES} minutes.`;
 }
 
-/** Tells each AI player what the other just said, and lets one reply when addressed by name (at most twice in a row). */
+/** Tells each AI player what the other just said, so they can refer to it when the player turns to them. */
 function relayPostGame(from, text) {
   if (!postGame.on || !text.trim() || !rival.live || !session.live) return;
   const said = text.trim().slice(-300);
-  if (from === "host") {
-    rival.append("thinking", `${hostName} just said: "${said}"`);
-    if (new RegExp(`\\b${RIVAL_PLAIN}\\b`, "i").test(said) && postGame.cross < 2) {
-      postGame.cross++;
-      whenHostQuiet(900).then(() => postGame.on && !call.userSpeaking && rival.send({ type: "response.create", response: { instructions: `Reply in one short sentence to what ${hostName} just said to you.` } }));
-    }
-  } else {
-    session.append("thinking", `${RIVAL_PLAIN} just said: "${said}"`);
-    if (new RegExp(`\\b${hostName}\\b`, "i").test(said) && postGame.cross < 2) {
-      postGame.cross++;
-      setTimeout(() => postGame.on && !rivalState.speaking && !call.userSpeaking && session.send({ type: "response.create", response: { instructions: `Reply in one short sentence to what ${RIVAL_PLAIN} just said to you.` } }), 900);
-    }
-  }
+  if (from === "host") rival.append("thinking", `${hostName} just said: "${said}"`);
+  else session.append("thinking", `${RIVAL_PLAIN} just said: "${said}"`);
 }
 
 function stopPostGameUi() {
   postGame.on = false;
+  $("talk-to").hidden = true;
+  routeMic();
   placeEndVideos(false);
   $("end-chat").hidden = true;
   $("end-caption").hidden = true;
@@ -1740,7 +1760,9 @@ function nudgeRival(r) {
   const changed = board.version !== rivalState.lookedAt && !board.isEmpty;
   if (!changed || rivalState.speaking || call.personaSpeaking || gap < 11_000 || now - r.startedAt < 9_000) return;
   rivalState.lastNudge = now;
-  rival.append("instructions", "Inspect the canvas now. Say what you think in a few words without saying you are looking, then send one guess with submit_guess.");
+  // An explicit response: an appended instruction can be swallowed by the floor hold she gets while the host talks.
+  rival.send({ type: "session.floor.release" });
+  rival.send({ type: "response.create", response: { instructions: "Call inspect_canvas now. Say what you think in a few words without saying you are looking, then send one guess with submit_guess." } });
 }
 
 function roleLine(role) {

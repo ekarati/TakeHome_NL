@@ -12,13 +12,13 @@ export function createDrawing({ board, isLive, speed = 0.24 }) {
   let ctx = null;
   let chain = Promise.resolve();
 
-  async function fetchAdapt(c, { adjust, guesses, context = [] }) {
+  async function fetchAdapt(c, { adjust, guesses, context = [], mode = "adapt" }) {
     try {
       const response = await fetch("/api/sketch", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ word: c.word, mode: "adapt", drawn: [...context, ...c.drawn].slice(-36), guesses, adjust }),
-        signal: AbortSignal.timeout(7000),
+        body: JSON.stringify({ word: c.word, mode, drawn: [...context, ...c.drawn].slice(-36), guesses, adjust }),
+        signal: AbortSignal.timeout(mode === "turn" ? 10_000 : 7000),
       });
       if (!response.ok) return null;
       const sketch = normalizeSketch((await response.json())?.sketch, c.word, { minStrokes: 1 });
@@ -115,9 +115,11 @@ export function createDrawing({ board, isLive, speed = 0.24 }) {
           if (turn) {
             // A turn in a shared drawing: one new part that fits what both partners drew so far.
             c.seenWrong = wrongGuesses.length;
-            part = await fetchAdapt(c, { adjust: adjust || "add the next most telling part so the whole picture reads as the word, fitting around the partner's strokes", guesses: wrongGuesses.slice(-5), context });
+            part = await fetchAdapt(c, { adjust, guesses: wrongGuesses.slice(-5), context, mode: "turn" });
             if (ctx !== c || !isLive(c.roundId)) return { status: "cancelled", adapted: false, partsLeft: 0, finished: true };
-            if (part) adapted = true;
+            // Never fall back to the planned sketch here: that would draw a second, separate picture on top of the partner's.
+            if (!part) return { status: "skipped", adapted: false, partsLeft: 0, finished: false };
+            adapted = true;
           }
           if (!turn && canPivot(c, wrongGuesses)) {
             const fresh = await fetchPivot(c, wrongGuesses.slice(-6));
