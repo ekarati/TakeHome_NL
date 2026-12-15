@@ -64,6 +64,9 @@ export function explain(error) {
   if (error instanceof TokenError) {
     if (code === "offline") return { title: "You seem to be offline", body: "We couldn't reach the game server. Check your internet connection, then try again.", retry: "button" };
     if (code === "too_many_starts" || code === "start_limit") return { title: "Too many starts in a short time", body: "Please wait a minute, then try again.", retry: "button", wait: wait ?? 60 };
+    if (code === "capacity_unavailable" || code === "busy" || code === "unavailable") return { title: "Mira is busy with other players", body: "The service is short of capacity right now. We'll try again for you.", retry: "auto", wait: wait ?? 5 };
+    if (code === "concurrency_limit") return { title: "Too many games running right now", body: "Every seat is taken at the moment. Try again in a minute.", retry: "button", wait: 30 };
+    if (code === "legal_blocked") return { title: "Not available in your region", body: "This AI service isn't offered where you are, so the game can't start here.", retry: "none" };
     if (code === "credits_spent") return { title: "Out of play time for today", body: "This game has used today's conversation time. Please come back tomorrow.", retry: "none" };
     if (code === "organization_paused" || code === "policy_curfew") return { title: "New games are paused", body: "New conversations are paused for now. Please try again later.", retry: "none" };
     if (code === "app_review_held" || code === "app_review_refused") return { title: "The host isn't available yet", body: "The game's host is waiting on a check by the AI provider. Please try again later.", retry: "none" };
